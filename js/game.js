@@ -26,18 +26,18 @@
   /* 加蓋費逐級變貴（D.UP、D.UPBIG）；公園半價。value 是地價加上已經花掉的建造費 */
   const upRate = (i, lv, fac) => { const big = T(i).kind === 'big', a = big ? D.UPBIG : D.UP; return a[Math.min(lv, a.length - 1)] * (big && fac === 'park' ? 0.5 : 1); };
   const price = i => r10(T(i).base * S.index), upCost = (i, fac) => r10(T(i).base * upRate(i, L(i).lv, fac || L(i).fac) * S.index);
-  const value = i => { const l = L(i); let k = 1; for (let n = 0; n < l.lv; n++) k += upRate(i, n, l.fac); return r10(T(i).base * k * S.index); };
-  const parkLv = o => { let n = 0; if (o >= 0) for (let j = 0; j < N; j++) { const l = S.lots[j]; if (l && l.o === o && l.fac === 'park') n += l.lv; } return n; };
+  const valueAs = (i, fac) => { const l = L(i); let k = 1; for (let n = 0; n < l.lv; n++) k += upRate(i, n, fac); return r10(T(i).base * k * S.index); };
+  const value = i => valueAs(i, L(i).fac);
   const lotsOf = p => { const a = []; for (let i = 0; i < N; i++) if (S.lots[i] && S.lots[i].o === p.id) a.push(i); return a; };
   const canBuild = i => L(i).lv < maxLv(i) && (T(i).kind === 'lot' || !!L(i).fac);
   function streetCount(i) { const t = T(i), o = L(i).o; let n = 0; if (o < 0) return 0; for (let j = 0; j < N; j++) if (T(j).kind === 'lot' && T(j).d === t.d && L(j).o === o) n++; return n; }
   function rentLv(i, lv, fac) {
     const t = T(i), l = L(i); let r; fac = fac || l.fac;
-    if (t.kind === 'lot') r = t.base * D.RENT[lv] * (1 + 0.5 * Math.max(0, streetCount(i) - 1)) * (1 + D.PARK_UP * parkLv(l.o));
+    if (t.kind === 'lot') r = t.base * D.RENT[lv] * (1 + 0.5 * Math.max(0, streetCount(i) - 1));
     else if (lv === 0 || !fac) r = t.base * 0.1;
     else if (fac === 'hotel') r = t.base * D.HOTEL[lv];
     else if (fac === 'mall') r = t.base * lv * (0.15 + 0.05 * (l.o >= 0 ? lotsOf(P(l.o)).length : 1));
-    else if (fac === 'park') r = t.base * 0.05 * lv;
+    else if (fac === 'park') r = 0;                        // 公園不收錢
     else if (fac === 'gas') r = t.base * 0.55 * lv;       // 機車的價錢；實際收費在 landLot 依交通工具調整
     else r = t.base * 0.2 * lv;
     if (l.boost > 0) r *= 2;
@@ -58,7 +58,7 @@
   const loanCap = p => Math.max(0, r10(20000 * S.index) - p.loan);
   const buildCost = (p, i, fac) => r10(upCost(i, fac) * (perk(p) === 'builder' ? 0.75 : 1));
   const cardCost = (p, id) => perk(p) === 'haggle' ? Math.ceil(D.CARDS[id].cost * 0.7 / 5) * 5 : D.CARDS[id].cost;
-  Object.assign(G, { price, upCost, value, rent, rentLv, lvName, lotsOf, funds, worth, propVal, parkLv, stockVal, shortVal, shp, maxLv, loanCap, streetCount, alive, foes, canBuild, buildCost, cardCost, tk });
+  Object.assign(G, { price, upCost, value, rent, rentLv, lvName, lotsOf, funds, worth, propVal, stockVal, shortVal, shp, maxLv, loanCap, streetCount, alive, foes, canBuild, buildCost, cardCost, tk });
 
   function say(t) { S.log.unshift(t); if (S.log.length > 80) S.log.pop(); UI.say(t); }
   function talk(p, kind, mood) { if (rnd() < 0.45) UI.bubble(p, pickR(D.CHARS[p.ci].lines[kind]), mood); }
@@ -126,7 +126,7 @@
   function toClinic(p, d) { if (map.clinic >= 0) { p.pos = map.clinic; V.place(p.id, p.pos); } p.skip = d; p.skipWhy = '在診所休養'; }
   function giveCard(p) {
     if (p.cards.length >= D.HAND) { say(p.name + ' 手上滿了，拿不下新道具'); return; }
-    const id = pickR(D.CARD_IDS); p.cards.push(id); say(p.name + ' 拿到' + D.CARDS[id].name);
+    const id = pickR(D.SHOP_IDS); p.cards.push(id); say(p.name + ' 拿到' + D.CARDS[id].name);
   }
 
   /* ---------- 股市 ---------- */
@@ -198,7 +198,7 @@
   async function shop(p) {
     if (!p.ai) { await UI.shop(p); UI.refresh(); return; }
     for (let k = 0; k < 2; k++) {
-      const can = D.CARD_IDS.filter(id => cardCost(p, id) <= p.pts && !p.cards.includes(id));
+      const can = D.SHOP_IDS.filter(id => cardCost(p, id) <= p.pts && !p.cards.includes(id));
       if (!can.length || p.cards.length >= 5) break;
       const id = pickR(can); G.buyCard(p, id); say(p.name + ' 在雜貨舖換了' + D.CARDS[id].name);
     }
@@ -218,7 +218,7 @@
     async () => { S.index = r1(S.index + 0.1); return '物價上漲，物價指數來到 ' + S.index.toFixed(1) + '。地價、過路費和薪水都跟著漲。'; },
     async () => { const a = alive().slice().sort((x, y) => worth(y) - worth(x)); if (a.length < 2) return '今天風平浪靜。'; const amt = r10(a[0].cash * 0.05); a[0].cash -= amt; a[a.length - 1].cash += amt; return '島民互助日，' + a[0].name + ' 捐了 ' + fmt(amt) + ' 給 ' + a[a.length - 1].name + '。'; },
     async () => { const a = r10(5000 * S.index); S.jackpot += a; return '彩券行加碼，獎金池多了 ' + fmt(a) + '，現在是 ' + fmt(S.jackpot) + '。'; },
-    async () => { alive().forEach(p => { if (p.cards.length < D.HAND) p.cards.push(pickR(D.CARD_IDS)); }); return '雜貨舖大放送，每位玩家拿到一張道具。'; },
+    async () => { alive().forEach(p => { if (p.cards.length < D.HAND) p.cards.push(pickR(D.SHOP_IDS)); }); return '雜貨舖大放送，每位玩家拿到一張道具。'; },
     async () => '今天風平浪靜，沒有什麼大新聞。'
   ];
   async function news() { const text = await pickR(NEWS)(); say('【快報】' + text); UI.refresh(); await announce('島嶼快報', text); }
@@ -301,6 +301,7 @@
       p.pos = (p.pos + p.dir + N) % N; Snd.play('step'); await V.hopTo(p.id, p.pos);
       if (T(p.pos).t === 'S' && p.dir === 1) { const s = X(D.SALARY * (perk(p) === 'salary' ? 1.5 : 1)); gain(p, s); p.pts += 20; say(p.name + ' 經過起點，領薪水 ' + fmt(s)); }
       const r = await stepOn(p); if (r === 'halt') return false;
+      if (k < n - 1) { await passGas(p); if (p.out) return false; }
       if (p.bomb > 0) { const o = foes(p).find(q => q.pos === p.pos && !q.bomb); if (o) { o.bomb = p.bomb; p.bomb = 0; say(p.name + ' 經過 ' + o.name + ' 身邊，定時炸彈跳到 ' + o.name + ' 身上'); UI.bubble(o, '怎麼丟給我！', 'sad'); UI.refresh(); await G.sleep(500); } }
       if (r === 'stop') break;
       if (T(p.pos).t === 'B' && k < n - 1) await bank(p);
@@ -319,13 +320,14 @@
       l.o = p.id; p.st.lots++; say(p.name + ' 買下' + t.name); Snd.play('buy'); V.burst(i); talk(p, 'buy', 'happy'); return;
     }
     if (l.o === p.id) {
+      if (l.fac === 'park' && l.lv > 0) { const n = 30 * l.lv; p.pts += n; say(p.name + ' 在自己的公園散步，拿到 ' + n + ' 點'); V.float('+' + n + ' 點', i, '#a86400'); }
       if (l.lv >= maxLv(i)) { say(t.name + '已經蓋到頂了'); return; }
       const free = !!p.spirit && p.spirit.id === 'mouse';
       let fac = l.fac;
       if (t.kind === 'big' && !fac) {
         if (p.ai) {
           const nl = lotsOf(p).filter(j => T(j).kind === 'lot').length, r = rnd();
-          fac = nl >= 6 ? (r < 0.6 ? 'mall' : 'park') : r < 0.2 ? 'lab' : r < 0.42 ? 'gas' : r < 0.52 && nl >= 3 ? 'park' : 'hotel';
+          fac = nl >= 6 ? (r < 0.7 ? 'mall' : 'lab') : r < 0.25 ? 'lab' : r < 0.45 ? 'gas' : 'hotel';
           if (!free && funds(p) - buildCost(p, i, fac) < AIc(p).reserve * S.index) return;
         } else {
           if (!free && funds(p) < buildCost(p, i, 'park')) { say(p.name + ' 的錢不夠在' + t.name + '蓋東西'); return; }
@@ -345,7 +347,8 @@
       l.fac = fac; l.lv++; say(p.name + ' 把' + t.name + '蓋成' + lvName(i)); Snd.play('build'); V.burst(i); return;
     }
     const o = P(l.o); let r = rent(i);
-    if (o.skip > 0 && (o.skipWhy.indexOf('診所') >= 0 || o.skipWhy.indexOf('迷霧') >= 0)) { say(o.name + ' 不在家，' + p.name + ' 這次免付過路費'); return; }
+    if (l.fac === 'park' && l.lv > 0) { say(p.name + ' 在 ' + o.name + ' 的' + t.name + '公園散步，不用付錢'); return; }
+    if (o.skip > 0 && (o.skipWhy.indexOf('診所') >= 0 || o.skipWhy.indexOf('迷霧') >= 0 || o.skipWhy.indexOf('旅館') >= 0)) { say(o.name + ' 不在家，' + p.name + ' 這次免付過路費'); return; }
     if (p.spirit && p.spirit.id === 'turtle') { say('護身龜替 ' + p.name + ' 擋下了' + t.name + '的過路費 ' + fmt(r)); return; }
     if (perk(p) === 'dodge' && rnd() < 0.25) { say(p.name + ' 神出鬼沒，溜過了' + t.name + '，沒付過路費 ' + fmt(r)); UI.bubble(p, '咻——', 'happy'); return; }
     if (l.fac === 'gas') r = r10(r * (D.GAS[p.veh] || D.GAS.walk));   // 加油站：車越好付越多
@@ -356,6 +359,8 @@
     if (o.spirit && o.spirit.id === 'frog') r *= 2;
     await note(p, '過路費', p.name + ' 停在 ' + o.name + ' 的' + t.name + '（' + lvName(i) + '），付過路費 ' + fmt(r) + (l.fac === 'gas' ? '（' + D.VEH[p.veh || 'walk'].name + '的價錢）' : '') + '。', 'sad');
     await charge(p, r, o); talk(o, 'gain', 'happy'); if (!p.out) talk(p, 'pay', 'sad');
+    if (l.fac === 'hotel' && l.lv >= 3 && !p.out) { const n = l.lv - 2; p.skip += n; p.skipWhy = '住在旅館'; say(p.name + ' 被留在' + t.name + '住 ' + n + ' 晚'); }
+    if (l.fac === 'mall' && l.lv >= 3 && !o.out) { const n = 20 * (l.lv - 2); o.pts += n; say(o.name + ' 的商場集點活動，多拿 ' + n + ' 點'); }
   }
   G.landLot = landLot;
   async function land(p) {
@@ -378,15 +383,34 @@
     }
   }
 
+  /* 研究所每週做出來的道具：等級越高越好。1 級基礎（50 點以下）、2 級中階（70 點以下）、
+     3 級任何雜貨舖道具或工程機器人、4 級兩張，其中一張一定是研究所限定 */
+  function labCards(lv) {
+    const pool = max => D.SHOP_IDS.filter(id => D.CARDS[id].cost <= max);
+    if (lv <= 1) return [pickR(pool(50))];
+    if (lv === 2) return [pickR(pool(70))];
+    if (lv === 3) return [rnd() < 0.5 ? 'robot' : pickR(D.SHOP_IDS)];
+    return [pickR(D.SHOP_IDS), rnd() < 0.5 ? 'quake' : 'robot'];
+  }
+  /* 3 級以上的加油站：有車的人路過不停也要付油錢 */
+  async function passGas(p) {
+    const l = S.lots[p.pos]; if (!l || l.fac !== 'gas' || l.lv < 3 || l.o < 0 || l.o === p.id || p.veh === 'walk') return;
+    const o = P(l.o); if (o.out || o.skip > 0) return;
+    const f = r10(rent(p.pos) * (D.GAS[p.veh] || 1) * (l.lv >= 4 ? 0.15 : 0.1)); if (f <= 0) return;
+    say(p.name + ' 路過 ' + o.name + ' 的' + T(p.pos).name + '，順道加油付了 ' + fmt(f)); await charge(p, f, o);
+  }
+
   /* ---------- 道具卡 ---------- */
   function tileOk(p, id, i) {
     const l = S.lots[i];
     switch (id) {
       case 'rock': case 'net': case 'mine': return T(i).t !== 'S' && !S.rocks.includes(i) && !S.nets.includes(i) && !mines().includes(i);
       case 'ferry': return i !== p.pos;
-      case 'termite': return !!l && l.o >= 0 && l.o !== p.id && l.lv > 0;
+      case 'termite': case 'quake': return !!l && l.o >= 0 && l.o !== p.id && l.lv > 0;
+      case 'green': return !!l && l.o >= 0 && l.o !== p.id && l.lv > 0 && !!l.fac && l.fac !== 'park';
+      case 'remodel': return !!l && l.o === p.id && l.lv > 0 && !!l.fac;
       case 'lantern': return !!l && l.o === p.id && l.boost <= 0;
-      case 'crew': return !!l && l.o === p.id && canBuild(i);
+      case 'crew': case 'robot': return !!l && l.o === p.id && canBuild(i);
     }
     return false;
   }
@@ -394,7 +418,7 @@
     const t = D.CARDS[id].t;
     if (t === 'auto') return '這張會在該付過路費時自動使用，不用手動打出。';
     if (t === 'here') { const l = S.lots[p.pos]; if (!l || l.o < 0 || l.o === p.id) return '要站在對手的地上才能用。'; return funds(p) < value(p.pos) ? '資金不夠買下這塊地。' : ''; }
-    if (t === 'foeLot' || t === 'ownLot') { for (let i = 0; i < N; i++) if (tileOk(p, id, i)) return ''; return t === 'ownLot' ? '你現在沒有可以用這張卡的地。' : '對手沒有建築可以拆。'; }
+    if (t === 'foeLot' || t === 'ownLot') { for (let i = 0; i < N; i++) if (tileOk(p, id, i)) return ''; return t === 'ownLot' ? '你現在沒有可以用這張卡的地。' : id === 'green' ? '對手沒有可以綠化的設施。' : '對手沒有建築可以拆。'; }
     if (t === 'anyone') return alive().some(o => o.spirit) ? '' : '現在沒有人身上有島靈。';
     if (id === 'nail') return foes(p).some(o => o.veh !== 'walk') ? '' : '對手都沒有車。';
     if (id === 'bomb') return foes(p).some(o => !o.bomb) ? '' : '對手身上都已經有炸彈了。';
@@ -427,6 +451,24 @@
       case 'potluck': { const a = alive(), avg = Math.round(a.reduce((s, q) => s + q.cash, 0) / a.length); a.forEach(q => { q.cash = avg; }); say(p.name + ' 煮了大鍋飯，所有人的現金平分成 ' + fmt(avg)); break; }
       case 'bell': o = P(tg); if (o.spirit) { say(p.name + ' 搖鈴趕走了 ' + o.name + ' 身上的' + D.SPIRITS[o.spirit.id].name); o.spirit = null; } break;
       case 'lantern': L(tg).boost = 5; say(p.name + ' 在' + T(tg).name + '掛上花燈，過路費加倍 5 天'); break;
+      case 'green': { const l = L(tg), was = lvName(tg); o = P(l.o); l.fac = 'park'; say(p.name + ' 發出綠化令，' + o.name + ' 的' + T(tg).name + '從' + was + '變成' + lvName(tg) + '，再也收不到過路費'); V.burst(tg); UI.bubble(o, '我的搖錢樹！', 'sad'); break; }
+      case 'remodel': {
+        const l = L(tg), diff = k => Math.max(0, valueAs(tg, k) - value(tg));
+        const nf = p.ai ? (['hotel', 'mall', 'gas'].find(k => k !== l.fac && funds(p) - diff(k) >= AIc(p).reserve * S.index) || '')
+          : await UI.ask({ title: '改建' + T(tg).name, deed: tg, text: '現在是' + lvName(tg) + '，要改成什麼？等級不變。',
+            options: Object.keys(D.FAC).filter(k => k !== l.fac).map(k => ({ label: D.FAC[k].name, desc: (diff(k) ? '要補差價 ' + fmt(diff(k)) + '・' : '') + '過路費 ' + fmt(rentLv(tg, l.lv, k)), value: k })).concat([{ label: '取消', value: '' }]) });
+        if (!nf || funds(p) < diff(nf)) { p.cards.push(id); say(nf ? p.name + ' 的錢不夠補差價，改建取消' : p.name + ' 決定先不改建'); break; }
+        const d = diff(nf); if (d) await charge(p, d); if (p.out) break;
+        l.fac = nf; say(p.name + ' 把' + T(tg).name + '改建成' + lvName(tg) + (d ? '，補了 ' + fmt(d) : '')); V.burst(tg); Snd.play('build'); break;
+      }
+      case 'robot': { const l = L(tg); l.lv = Math.min(maxLv(tg), l.lv + 2); say(p.name + ' 派出工程機器人，把' + T(tg).name + '一口氣蓋成' + lvName(tg)); V.burst(tg); Snd.play('build'); break; }
+      case 'quake': {
+        const t = T(tg), hit = [];
+        if (t.kind === 'big') { const l = L(tg); l.lv = Math.max(0, l.lv - 2); if (l.lv === 0) l.fac = null; hit.push(tg); }
+        else for (let j = 0; j < N; j++) { const l = S.lots[j]; if (l && T(j).kind === 'lot' && T(j).d === t.d && l.o >= 0 && l.o !== p.id && l.lv > 0) { l.lv--; hit.push(j); } }
+        hit.forEach(j => V.burst(j)); Snd.play('boom');
+        say(p.name + ' 啟動地震儀，' + (t.kind === 'big' ? t.name + '震成' + lvName(tg) : t.name.replace(/ \d+ 號$/, '') + '有 ' + hit.length + ' 棟建築各降一級')); break;
+      }
       case 'crew': L(tg).lv++; say(p.name + ' 派工班把' + T(tg).name + '蓋成' + lvName(tg)); V.burst(tg); Snd.play('build'); break;
       case 'good': case 'bad': { const s = S.stocks[tg]; s.force = 3; s.dir = id === 'good' ? 1 : -1; say(p.name + ' 放出' + D.STOCKS[tg].name + '的' + (id === 'good' ? '好' : '壞') + '消息'); break; }
     }
@@ -498,8 +540,12 @@
         case 'magpie': if (rich.cards.length && rnd() < a.card * 0.6) { tg = rich.id; use = true; } break;
         case 'nail': { const o = fs.filter(q => q.veh !== 'walk').sort((x, y) => worth(y) - worth(x))[0]; if (o && rnd() < a.card * 0.7) { tg = o.id; use = true; } break; }
         case 'whistle': if (danger(p, p.dir) > 2500 * S.index) { const o = fs.slice().sort((x, y) => danger(p, p.dir) - 0)[0]; tg = o.id; use = rnd() < a.card; } break;
+        case 'green': { let b = -1; for (let i = 0; i < N; i++) if (tileOk(p, id, i) && (b < 0 || rent(i) > rent(b))) b = i; if (b >= 0) { tg = b; use = true; } break; }
+        case 'remodel': { const m = lotsOf(p).filter(i => L(i).fac === 'park' && L(i).lv > 0); if (m.length && funds(p) - (valueAs(m[0], 'hotel') - value(m[0])) >= a.reserve * S.index) { tg = m[0]; use = true; } break; }
+        case 'quake':
         case 'termite': { let b = -1; for (let i = 0; i < N; i++) if (tileOk(p, id, i) && L(i).lv >= 2 && (b < 0 || rent(i) > rent(b))) b = i; if (b >= 0) { tg = b; use = true; } break; }
         case 'lantern': { const m = lotsOf(p).filter(i => tileOk(p, id, i) && L(i).lv >= 2).sort((x, y) => rent(y) - rent(x)); if (m.length) { tg = m[0]; use = true; } break; }
+        case 'robot':
         case 'crew': { const m = lotsOf(p).filter(i => tileOk(p, id, i)).sort((x, y) => T(y).base - T(x).base); if (m.length) { tg = m[0]; use = true; } break; }
         case 'seize': use = funds(p) - value(p.pos) >= a.reserve * S.index; break;
         case 'ferry': { let b = -1; for (let i = 0; i < N; i++) if (S.lots[i] && L(i).o < 0 && price(i) <= funds(p) - a.reserve * S.index && (b < 0 || T(i).base > T(b).base)) b = i; if (b >= 0 && !p.stay && !p.fixed && rnd() < a.card) { tg = b; use = true; } break; }
@@ -562,8 +608,8 @@
       const fee = Math.round(shortSize(p) * D.SHORT_FEE);
       p.dep += it; p.loan += lo; p.cash += dv; if (fee) { await charge(p, fee); if (p.out) continue; }
       let s = p.name + '：存款利息 +' + fmt(it); if (dv) s += '、股利 +' + fmt(dv); if (fee) s += '、放空借券費 ' + fmt(fee); if (lo) s += '、貸款利息 ' + fmt(lo) + ' 滾入本金';
-      let got = 0; lotsOf(p).forEach(i => { if (L(i).fac === 'lab' && p.cards.length < D.HAND) { p.cards.push(pickR(D.CARD_IDS)); got++; } });
-      if (got) s += '、研究所送來 ' + got + ' 張道具';
+      const got = []; lotsOf(p).forEach(i => { if (L(i).fac === 'lab') labCards(L(i).lv).forEach(id => { if (p.cards.length < D.HAND) { p.cards.push(id); got.push(D.CARDS[id].name); } }); });
+      if (got.length) s += '、研究所送來' + got.join('、');
       lines.push(s);
     }
     const win = 1 + ri(12), ws = alive().filter(p => tk(p).indexOf(win) >= 0);
@@ -633,7 +679,7 @@
   G.newGame = function (cfg) {
     G.abort();
     blank(cfg.map, cfg.players.map((c, i) => ({ id: i, ci: c.ci, name: c.name, ai: c.ai, cash: cfg.cash, dep: cfg.cash, loan: 0, pts: 60, pos: 0, dir: 1, skip: 0, skipWhy: '', slow: 0, cards: [], stk: D.STOCKS.map(() => 0), cost: D.STOCKS.map(() => 0), sh: D.STOCKS.map(() => 0), shc: D.STOCKS.map(() => 0), spirit: null, tickets: [], out: false, fixed: 0, stay: false, warp: -1, dice: D.VEH[cfg.veh || D.START_VEH].dice, veh: cfg.veh || D.START_VEH, st: { in: 0, out: 0, lots: 0 } })), cfg.days);
-    S.players.forEach(p => { if (perk(p) === 'angler') p.cards.push(pickR(D.CARD_IDS), pickR(D.CARD_IDS)); });
+    S.players.forEach(p => { if (perk(p) === 'angler') p.cards.push(pickR(D.SHOP_IDS), pickR(D.SHOP_IDS)); });
     begin();
   };
   G.load = function () {

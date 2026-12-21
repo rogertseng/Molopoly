@@ -161,12 +161,12 @@
   };
   UI.shop = function (p) {
     const G = IT.G;
-    if (UI.bot) { const can = D.CARD_IDS.filter(id => G.cardCost(p, id) <= p.pts); if (can.length && rnd() < 0.7) G.buyCard(p, pickR(can)); return now(0); }
+    if (UI.bot) { const can = D.SHOP_IDS.filter(id => G.cardCost(p, id) <= p.pts); if (can.length && rnd() < 0.7) G.buyCard(p, pickR(can)); return now(0); }
     return modal(close => {
       const { w, b, f } = win('雜貨舖', { wide: 1 }), head = el('div', 'txt'), g = el('div', 'cards'), msg = el('div', 'msg');
       function draw() {
         head.textContent = p.name + ' 有 ' + p.pts + ' 點，手上 ' + p.cards.length + ' / ' + D.HAND + ' 張。點卡片就換一張。' + (D.CHARS[p.ci].perk.id === 'haggle' ? '（殺價高手：七折）' : '');
-        g.innerHTML = D.CARD_IDS.map(id => cardHTML(id, G.cardCost(p, id) + ' 點', G.cardCost(p, id) > p.pts || p.cards.length >= D.HAND)).join('');
+        g.innerHTML = D.SHOP_IDS.map(id => cardHTML(id, G.cardCost(p, id) + ' 點', G.cardCost(p, id) > p.pts || p.cards.length >= D.HAND)).join('');
       }
       g.addEventListener('click', e => { const c = e.target.closest('.card'); if (!c) return; const err = G.buyCard(p, c.dataset.id); msg.textContent = err || '換到了' + D.CARDS[c.dataset.id].name + '。'; if (!err) Snd.play('buy'); draw(); UI.refresh(); });
       draw(); b.appendChild(head); b.appendChild(g); b.appendChild(msg);
@@ -386,7 +386,7 @@
     '角色：每個角色有一項專屬能力，開局選角色時可以看到。\n' +
     '交通工具：開局預設每人一台機車（開局設定可以改）。步行每回合擲 1 顆骰，機車最多 2 顆，汽車最多 3 顆，要擲幾顆每回合自己選；車行可以買車或升級。車子可能被圖釘或意外弄壞。\n' +
     '加蓋：買下土地後，要等之後再停到這塊地上才能加蓋，每次停留升一級。\n' +
-    '土地：停在無主的地可以買，停在自己的地可以加蓋，停在別人的地要付過路費。同一條街買越多塊，過路費越高；加蓋的費用一級比一級貴，過路費也漲得更快。大型用地占四格，可以蓋旅館、商場、研究所、公園或加油站。\n' +
+    '土地：停在無主的地可以買，停在自己的地可以加蓋，停在別人的地要付過路費。同一條街買越多塊，過路費越高；加蓋的費用一級比一級貴，過路費也漲得更快。大型用地占四格，可以蓋旅館、商場、研究所、公園或加油站，各有不同的效果，蓋到 3 級還會解鎖新功能；研究所等級越高，每週做出來的道具越好。公園不收過路費，對手可以用綠化令把你的設施變成公園。\n' +
     '錢：現金放在身上會被抽稅、被偷；存進銀行有利息。付不出錢時依序動用存款、賣股票、賣地，都不夠就破產。\n' +
     '股市：八家公司每天漲跌，新聞和道具會影響走勢。看漲可以買進，看跌可以放空（先押保證金，跌了回補就賺價差；漲太多會被強制回補）。\n' +
     '道具：用點數在雜貨舖換。點數靠擲骰子、經過起點和集點站累積。\n' +

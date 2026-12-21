@@ -113,13 +113,12 @@ window.IT = window.IT || {};
   D.UPBIG = [0.8, 1.1, 1.5, 2.1];                    // 大型用地蓋到下一級的費用（× 地價）
   D.HOTEL = [0, 0.7, 1.4, 2.4, 3.8];
   D.GAS = { walk: 0.4, scooter: 1, car: 1.8 };       // 加油站的過路費依對方的交通工具打折或加成
-  D.PARK_UP = 0.1;                                   // 公園每一級讓持有人一般土地的過路費多幾成
   D.FAC = {
-    hotel: { name: '旅館', g: '宿', c: '#e0669a', desc: '過路費最穩定，等級越高越貴。' },
-    mall: { name: '商場', g: '商', c: '#f2a71b', desc: '你的土地越多，過路費越高。' },
-    lab: { name: '研究所', g: '研', c: '#2fb5a8', desc: '過路費低，但每週送你一張道具卡。' },
-    park: { name: '公園', g: '園', c: '#5fb85a', desc: '建造費半價。每一級讓你所有一般土地的過路費多一成。' },
-    gas: { name: '加油站', g: '油', c: '#e2553a', desc: '依對方的交通工具收費：步行四折、機車原價、汽車加八成。' }
+    hotel: { name: '旅館', g: '宿', c: '#e0669a', desc: '過路費最穩定。3 級起客人要住一晚（暫停一回合），4 級住兩晚。' },
+    mall: { name: '商場', g: '商', c: '#f2a71b', desc: '你的土地越多，過路費越高。3 級起每次收費另得點數。' },
+    lab: { name: '研究所', g: '研', c: '#2fb5a8', desc: '過路費低，每週送道具：1 級基礎、2 級中階、3 級任何道具或工程機器人、4 級兩張且必有一張研究所限定道具。' },
+    park: { name: '公園', g: '園', c: '#5fb85a', desc: '不收過路費，建造費半價；停在自己的公園可以拿點數。' },
+    gas: { name: '加油站', g: '油', c: '#e2553a', desc: '依對方的交通工具收費：步行四折、機車原價、汽車加八成。3 級起車子路過不停也要付油錢。' }
   };
 
   /* ---------- 道具卡 ---------- */
@@ -139,16 +138,21 @@ window.IT = window.IT || {};
     nail: { name: '圖釘', g: '釘', cost: 50, cat: 'attack', t: 'foe', desc: '指定一位有車的對手，讓車子爆胎報廢，只能改用走的。' },
     bomb: { name: '定時炸彈', g: '彈', cost: 100, cat: 'attack', t: 'foe', desc: '掛在一位對手身上，他走完 3 個回合後爆炸：炸傷送診所 3 回合、車子炸壞，站在同一格和前後一格的人也會被波及。帶著炸彈的人經過別人身邊時，炸彈會跳到對方身上。' },
     audit: { name: '查帳單', g: '帳', cost: 60, cat: 'attack', t: 'foe', desc: '指定一位對手，把手上現金的 15% 繳給銀行。' },
+    green: { name: '綠化令', g: '綠', cost: 110, cat: 'attack', t: 'foeLot', desc: '把對手的一座旅館、商場、加油站或研究所改成同等級的公園，從此收不到過路費。' },
     seize: { name: '強購令', g: '購', cost: 90, cat: 'attack', t: 'here', desc: '站在對手的地上時，照現值強制買下。' },
     potluck: { name: '大鍋飯', g: '鍋', cost: 90, cat: 'attack', t: 'none', desc: '所有人的現金加總後平分。' },
     vip: { name: '貴賓券', g: '賓', cost: 30, cat: 'guard', t: 'auto', desc: '下次該付過路費時自動抵用。' },
     bell: { name: '驅靈鈴', g: '鈴', cost: 30, cat: 'guard', t: 'anyone', desc: '趕走自己或任何一人身上的島靈。' },
     lantern: { name: '花燈', g: '燈', cost: 40, cat: 'build', t: 'ownLot', desc: '在自己的一塊地掛花燈，過路費加倍 5 天。' },
     crew: { name: '工班券', g: '工', cost: 60, cat: 'build', t: 'ownLot', desc: '自己的一塊地免費加蓋一級。' },
+    remodel: { name: '改建許可', g: '改', cost: 70, cat: 'build', t: 'ownLot', desc: '把自己的一座設施改成另一種，等級不變。從公園改成別的要補回當初省下的建造費。' },
+    robot: { name: '工程機器人', g: '機', cost: 0, lab: 3, cat: 'build', t: 'ownLot', desc: '研究所限定。自己的一塊地免費連蓋兩級。' },
+    quake: { name: '地震儀', g: '震', cost: 0, lab: 4, cat: 'attack', t: 'foeLot', desc: '研究所限定。點對手的一塊地：整條街上別人的建築各降一級；點大型用地則該設施降兩級。' },
     good: { name: '好消息', g: '喜', cost: 50, cat: 'stock', t: 'stock', desc: '指定一家公司，股價連漲 3 天。' },
     bad: { name: '壞消息', g: '憂', cost: 50, cat: 'stock', t: 'stock', desc: '指定一家公司，股價連跌 3 天。' }
   };
   D.CARD_IDS = Object.keys(D.CARDS);
+  D.SHOP_IDS = D.CARD_IDS.filter(id => !D.CARDS[id].lab);   // 雜貨舖買得到、事件會送的道具；其餘只有研究所做得出來
   D.CATS = { move: '移動', trap: '陷阱', attack: '出招', guard: '防身', build: '建設', stock: '股市' };
 
   /* ---------- 股票 ---------- */
