@@ -112,6 +112,7 @@ window.IT = window.IT || {};
   D.UP = [0.5, 0.8, 1.2, 1.8, 2.6];                  // 一般土地蓋到下一級的費用（× 地價），越高級越貴
   D.UPBIG = [0.8, 1.1, 1.5, 2.1];                    // 大型用地蓋到下一級的費用（× 地價）
   D.HOTEL = [0, 0.7, 1.4, 2.4, 3.8];
+  D.CHAIN = 300;                                     // 連鎖店：過路費 = 這個數 × 持有人全島的連鎖店家數（不看地價）
   D.GAS = { walk: 0.4, scooter: 1, car: 1.8 };       // 加油站的過路費依對方的交通工具打折或加成
   D.FAC = {
     hotel: { name: '旅館', g: '宿', c: '#e0669a', desc: '過路費最穩定。3 級起客人要住一晚（暫停一回合），4 級住兩晚。' },
@@ -145,7 +146,7 @@ window.IT = window.IT || {};
     bell: { name: '驅靈鈴', g: '鈴', cost: 30, cat: 'guard', t: 'anyone', desc: '趕走自己或任何一人身上的島靈。' },
     lantern: { name: '花燈', g: '燈', cost: 40, cat: 'build', t: 'ownLot', desc: '在自己的一塊地掛花燈，過路費加倍 5 天。' },
     crew: { name: '工班券', g: '工', cost: 60, cat: 'build', t: 'ownLot', desc: '自己的一塊地免費加蓋一級。' },
-    remodel: { name: '改建許可', g: '改', cost: 70, cat: 'build', t: 'ownLot', desc: '把自己的一座設施改成另一種，等級不變。從公園改成別的要補回當初省下的建造費。' },
+    remodel: { name: '改建許可', g: '改', cost: 70, cat: 'build', t: 'ownLot', desc: '把自己的一座設施改成另一種，等級不變（從公園改成別的要補差價）；也可以把木屋改成連鎖店，或把連鎖店改回木屋。' },
     robot: { name: '工程機器人', g: '機', cost: 0, lab: 3, cat: 'build', t: 'ownLot', desc: '研究所限定。自己的一塊地免費連蓋兩級。' },
     quake: { name: '地震儀', g: '震', cost: 0, lab: 4, cat: 'attack', t: 'foeLot', desc: '研究所限定。點對手的一塊地：整條街上別人的建築各降一級；點大型用地則該設施降兩級。' },
     good: { name: '好消息', g: '喜', cost: 50, cat: 'stock', t: 'stock', desc: '指定一家公司，股價連漲 3 天。' },

@@ -301,9 +301,12 @@
   function deed(i) {
     const G = IT.G, S = G.S, t = G.map.path[i], l = S.lots[i], big = t.kind === 'big', c = big ? '#f2a71b' : D.DCOLORS[t.d % 12];
     let h = '<div class="deed" style="--dc:' + c + '"><div class="deed-h"><small>' + (big ? '大型用地' : esc(G.map.def.dist[t.d][0])) + '</small><b>' + esc(t.name) + '</b></div><div class="deed-b">' +
-      '<div class="deed-r"><span>地價</span><b>' + fmt(G.price(i)) + '</b></div><div class="deed-r"><span>蓋到下一級</span><b>' + (l.lv >= G.maxLv(i) ? '已蓋滿' : fmt(G.upCost(i)) + (big && !l.fac ? ' 起' : '')) + '</b></div>' +
+      '<div class="deed-r"><span>地價</span><b>' + fmt(G.price(i)) + '</b></div><div class="deed-r"><span>蓋到下一級</span><b>' + (G.isShop(i) ? '不能加蓋' : l.lv >= G.maxLv(i) ? '已蓋滿' : fmt(G.upCost(i)) + (big && !l.fac ? ' 起' : '')) + '</b></div>' +
       '<div class="deed-r"><span>持有人</span><b>' + (l.o >= 0 ? esc(S.players[l.o].name) : '無') + '</b></div>';
-    if (!big) {
+    if (G.isShop(i)) {
+      const ns = G.shopCount(l.o), rows = []; for (let k = 1; k <= Math.max(6, ns); k++) rows.push('<div' + (k === ns ? ' class="on"' : '') + '><span>全島 ' + k + ' 家</span><b>' + fmt(G.chainRent(k)) + '</b></div>');
+      h += '<div class="deed-lv">' + rows.join('') + '</div><p>連鎖店：過路費看持有人全島開了幾家（現在 ' + ns + ' 家），不算同一條街的加成，也不能再加蓋。</p>';
+    } else if (!big) {
       let tot = 0; G.map.path.forEach(x => { if (x.kind === 'lot' && x.d === t.d) tot++; });
       const n = G.streetCount(i);
       h += '<div class="deed-lv">' + D.LV.map((nm, lv) => '<div' + (l.o >= 0 && l.lv === lv ? ' class="on"' : '') + '><span>' + nm + '</span><b>' + fmt(G.rentLv(i, lv)) + '</b></div>').join('') + '</div>';
@@ -386,7 +389,7 @@
     '角色：每個角色有一項專屬能力，開局選角色時可以看到。\n' +
     '交通工具：開局預設每人一台機車（開局設定可以改）。步行每回合擲 1 顆骰，機車最多 2 顆，汽車最多 3 顆，要擲幾顆每回合自己選；車行可以買車或升級。車子可能被圖釘或意外弄壞。\n' +
     '加蓋：買下土地後，要等之後再停到這塊地上才能加蓋，每次停留升一級。\n' +
-    '土地：停在無主的地可以買，停在自己的地可以加蓋，停在別人的地要付過路費。同一條街買越多塊，過路費越高；加蓋的費用一級比一級貴，過路費也漲得更快。大型用地占四格，可以蓋旅館、商場、研究所、公園或加油站，各有不同的效果，蓋到 3 級還會解鎖新功能；研究所等級越高，每週做出來的道具越好。公園不收過路費，對手可以用綠化令把你的設施變成公園。\n' +
+    '土地：停在無主的地可以買，停在自己的地可以加蓋，停在別人的地要付過路費。同一條街買越多塊，過路費越高；加蓋的費用一級比一級貴，過路費也漲得更快。空地第一次蓋的時候也可以改開連鎖店：過路費不看地價和街道，只看你全島開了幾家，但不能再加蓋。大型用地占四格，可以蓋旅館、商場、研究所、公園或加油站，各有不同的效果，蓋到 3 級還會解鎖新功能；研究所等級越高，每週做出來的道具越好。公園不收過路費，對手可以用綠化令把你的設施變成公園。\n' +
     '錢：現金放在身上會被抽稅、被偷；存進銀行有利息。付不出錢時依序動用存款、賣股票、賣地，都不夠就破產。\n' +
     '股市：八家公司每天漲跌，新聞和道具會影響走勢。看漲可以買進，看跌可以放空（先押保證金，跌了回補就賺價差；漲太多會被強制回補）。\n' +
     '道具：用點數在雜貨舖換。點數靠擲骰子、經過起點和集點站累積。\n' +

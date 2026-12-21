@@ -29,11 +29,16 @@
   const valueAs = (i, fac) => { const l = L(i); let k = 1; for (let n = 0; n < l.lv; n++) k += upRate(i, n, fac); return r10(T(i).base * k * S.index); };
   const value = i => valueAs(i, L(i).fac);
   const lotsOf = p => { const a = []; for (let i = 0; i < N; i++) if (S.lots[i] && S.lots[i].o === p.id) a.push(i); return a; };
-  const canBuild = i => L(i).lv < maxLv(i) && (T(i).kind === 'lot' || !!L(i).fac);
-  function streetCount(i) { const t = T(i), o = L(i).o; let n = 0; if (o < 0) return 0; for (let j = 0; j < N; j++) if (T(j).kind === 'lot' && T(j).d === t.d && L(j).o === o) n++; return n; }
+  /* 連鎖店：一般土地的另一種蓋法。固定一級、不能加蓋、不算同一條街的加成，過路費看持有人全島開了幾家 */
+  const isShop = i => { const l = S.lots[i]; return !!l && !!l.shop && l.lv > 0; };
+  const shopCount = o => { let n = 0; if (o >= 0) for (let j = 0; j < N; j++) if (isShop(j) && S.lots[j].o === o) n++; return n; };
+  const chainRent = n => r10(D.CHAIN * n * S.index);
+  const tidy = () => S.lots.forEach(l => { if (l && l.shop) { if (l.lv <= 0) l.shop = false; else if (l.lv > 1) l.lv = 1; } });
+  const canBuild = i => L(i).lv < maxLv(i) && !isShop(i) && (T(i).kind === 'lot' || !!L(i).fac);
+  function streetCount(i) { const t = T(i), o = L(i).o; let n = 0; if (o < 0) return 0; for (let j = 0; j < N; j++) if (T(j).kind === 'lot' && T(j).d === t.d && L(j).o === o && !isShop(j)) n++; return n; }
   function rentLv(i, lv, fac) {
     const t = T(i), l = L(i); let r; fac = fac || l.fac;
-    if (t.kind === 'lot') r = t.base * D.RENT[lv] * (1 + 0.5 * Math.max(0, streetCount(i) - 1));
+    if (t.kind === 'lot') r = isShop(i) && lv === l.lv ? D.CHAIN * shopCount(l.o) : t.base * D.RENT[lv] * (1 + 0.5 * Math.max(0, streetCount(i) - 1));
     else if (lv === 0 || !fac) r = t.base * 0.1;
     else if (fac === 'hotel') r = t.base * D.HOTEL[lv];
     else if (fac === 'mall') r = t.base * lv * (0.15 + 0.05 * (l.o >= 0 ? lotsOf(P(l.o)).length : 1));
@@ -45,7 +50,7 @@
     return r10(r * S.index);
   }
   const rent = i => rentLv(i, L(i).lv);
-  const lvName = i => { const l = L(i); return T(i).kind === 'lot' ? D.LV[l.lv] : (l.lv && l.fac ? l.lv + ' 級' + D.FAC[l.fac].name : '空地'); };
+  const lvName = i => { const l = L(i); return isShop(i) ? '連鎖店' : T(i).kind === 'lot' ? D.LV[l.lv] : (l.lv && l.fac ? l.lv + ' 級' + D.FAC[l.fac].name : '空地'); };
   const propVal = p => lotsOf(p).reduce((s, i) => s + value(i), 0);
   const stockVal = p => p.stk.reduce((s, n, i) => s + n * S.stocks[i].price * 100, 0);
   /* 放空：sh 是各公司放空的張數，shc 是放空均價。押的保證金等於放空時的成交金額，
@@ -58,7 +63,7 @@
   const loanCap = p => Math.max(0, r10(20000 * S.index) - p.loan);
   const buildCost = (p, i, fac) => r10(upCost(i, fac) * (perk(p) === 'builder' ? 0.75 : 1));
   const cardCost = (p, id) => perk(p) === 'haggle' ? Math.ceil(D.CARDS[id].cost * 0.7 / 5) * 5 : D.CARDS[id].cost;
-  Object.assign(G, { price, upCost, value, rent, rentLv, lvName, lotsOf, funds, worth, propVal, stockVal, shortVal, shp, maxLv, loanCap, streetCount, alive, foes, canBuild, buildCost, cardCost, tk });
+  Object.assign(G, { price, upCost, value, rent, rentLv, lvName, lotsOf, funds, worth, propVal, isShop, shopCount, chainRent, stockVal, shortVal, shp, maxLv, loanCap, streetCount, alive, foes, canBuild, buildCost, cardCost, tk });
 
   function say(t) { S.log.unshift(t); if (S.log.length > 80) S.log.pop(); UI.say(t); }
   function talk(p, kind, mood) { if (rnd() < 0.45) UI.bubble(p, pickR(D.CHARS[p.ci].lines[kind]), mood); }
@@ -214,7 +219,7 @@
     async () => { const d = ri(map.def.dist.length); S.distFx[d] = { mul: 1.5, d: 5 }; return distName(d) + '舉辦祭典，5 天內過路費變成 1.5 倍。'; },
     async () => { const cap = r10(3000 * S.index); alive().forEach(p => { p.dep += Math.min(cap, r10(p.dep * 0.05)); }); return '銀行週年慶，每位玩家的存款多 5%（上限 ' + fmt(cap) + '）。'; },
     async () => { for (const p of alive()) { const a = r10(propVal(p) * 0.03); if (a) await charge(p, a); } return '房屋稅開徵，每位玩家繳了房地產現值的 3%。'; },
-    async () => { const d = ri(map.def.dist.length); let n = 0; for (let i = 0; i < N; i++) if (T(i).kind === 'lot' && T(i).d === d && L(i).o >= 0 && L(i).lv < 5) { L(i).lv++; n++; } return distName(d) + '完成道路拓寬，' + (n ? '有主的 ' + n + ' 塊地各升一級。' : '可惜那裡的地都還沒人買。'); },
+    async () => { const d = ri(map.def.dist.length); let n = 0; for (let i = 0; i < N; i++) if (T(i).kind === 'lot' && T(i).d === d && L(i).o >= 0 && L(i).lv < 5 && !isShop(i)) { L(i).lv++; n++; } return distName(d) + '完成道路拓寬，' + (n ? '有主的 ' + n + ' 塊地各升一級。' : '可惜那裡的地都還沒人買。'); },
     async () => { S.index = r1(S.index + 0.1); return '物價上漲，物價指數來到 ' + S.index.toFixed(1) + '。地價、過路費和薪水都跟著漲。'; },
     async () => { const a = alive().slice().sort((x, y) => worth(y) - worth(x)); if (a.length < 2) return '今天風平浪靜。'; const amt = r10(a[0].cash * 0.05); a[0].cash -= amt; a[a.length - 1].cash += amt; return '島民互助日，' + a[0].name + ' 捐了 ' + fmt(amt) + ' 給 ' + a[a.length - 1].name + '。'; },
     async () => { const a = r10(5000 * S.index); S.jackpot += a; return '彩券行加碼，獎金池多了 ' + fmt(a) + '，現在是 ' + fmt(S.jackpot) + '。'; },
@@ -321,9 +326,10 @@
     }
     if (l.o === p.id) {
       if (l.fac === 'park' && l.lv > 0) { const n = 30 * l.lv; p.pts += n; say(p.name + ' 在自己的公園散步，拿到 ' + n + ' 點'); V.float('+' + n + ' 點', i, '#a86400'); }
+      if (isShop(i)) { say(p.name + ' 回到自己的連鎖店' + t.name + '巡店（全島 ' + shopCount(p.id) + ' 家）'); return; }
       if (l.lv >= maxLv(i)) { say(t.name + '已經蓋到頂了'); return; }
       const free = !!p.spirit && p.spirit.id === 'mouse';
-      let fac = l.fac;
+      let fac = l.fac, shopPick = 0;
       if (t.kind === 'big' && !fac) {
         if (p.ai) {
           const nl = lotsOf(p).filter(j => T(j).kind === 'lot').length, r = rnd();
@@ -339,12 +345,17 @@
       const c = free ? 0 : buildCost(p, i, fac);
       if (funds(p) < c) { say(p.name + ' 的錢不夠加蓋' + t.name); return; }
       if (t.kind === 'big' && !l.fac) { /* 第一次蓋：上面已經選好要蓋什麼 */ } else {
-        const up = p.ai ? (free || funds(p) - c >= AIc(p).reserve * S.index * AIc(p).build)
+        const first = t.kind === 'lot' && l.lv === 0, ns = shopCount(p.id) + 1;
+        const up = p.ai ? ((free || funds(p) - c >= AIc(p).reserve * S.index * AIc(p).build) ? (first && streetCount(i) < 2 && t.base <= (ns > 2 ? 2200 : 1300) && rnd() < 0.7 ? 2 : 1) : 0)
+          : first ? await UI.ask({ title: '要蓋什麼？', deed: i, text: '這是你的空地。兩種蓋法的建造費一樣' + (free ? '，這次由工匠鼠代付。' : '，都是 ' + fmt(c) + '。'),
+            options: [{ label: '蓋木屋', desc: '過路費 ' + fmt(rentLv(i, 1)) + '。同一條街你的地越多越貴，之後可以一路加蓋到地標。', value: 1, primary: 1 },
+              { label: '開連鎖店', desc: '過路費 ' + fmt(chainRent(ns)) + '。看你全島開了幾家（這會是第 ' + ns + ' 家），每多一家全部的店都漲；但不能再加蓋，也不算同一條街的加成。', value: 2 }, { label: '先不要', value: 0 }] })
           : await UI.ask({ title: '要加蓋嗎？', deed: i, text: '這是你的地，目前是' + lvName(i) + '。\n' + (free ? '工匠鼠幫你免費加蓋' : '花 ' + fmt(c) + ' 加蓋') + '之後，過路費從 ' + fmt(rent(i)) + ' 變成 ' + fmt(rentLv(i, l.lv + 1)) + '。', options: [{ label: '加蓋', value: 1, primary: 1 }, { label: '先不要', value: 0 }] });
-        if (!up) return;
+        if (!up) return; shopPick = up;
       }
       if (c) await charge(p, c); if (p.out) return;
-      l.fac = fac; l.lv++; say(p.name + ' 把' + t.name + '蓋成' + lvName(i)); Snd.play('build'); V.burst(i); return;
+      l.fac = fac; l.lv++; if (t.kind === 'lot' && l.lv === 1) l.shop = shopPick === 2;
+      say(isShop(i) ? p.name + ' 在' + t.name + '開了連鎖店，全島第 ' + shopCount(p.id) + ' 家' : p.name + ' 把' + t.name + '蓋成' + lvName(i)); Snd.play('build'); V.burst(i); return;
     }
     const o = P(l.o); let r = rent(i);
     if (l.fac === 'park' && l.lv > 0) { say(p.name + ' 在 ' + o.name + ' 的' + t.name + '公園散步，不用付錢'); return; }
@@ -408,7 +419,7 @@
       case 'ferry': return i !== p.pos;
       case 'termite': case 'quake': return !!l && l.o >= 0 && l.o !== p.id && l.lv > 0;
       case 'green': return !!l && l.o >= 0 && l.o !== p.id && l.lv > 0 && !!l.fac && l.fac !== 'park';
-      case 'remodel': return !!l && l.o === p.id && l.lv > 0 && !!l.fac;
+      case 'remodel': return !!l && l.o === p.id && (T(i).kind === 'lot' ? l.lv === 1 : l.lv > 0 && !!l.fac);
       case 'lantern': return !!l && l.o === p.id && l.boost <= 0;
       case 'crew': case 'robot': return !!l && l.o === p.id && canBuild(i);
     }
@@ -453,6 +464,7 @@
       case 'lantern': L(tg).boost = 5; say(p.name + ' 在' + T(tg).name + '掛上花燈，過路費加倍 5 天'); break;
       case 'green': { const l = L(tg), was = lvName(tg); o = P(l.o); l.fac = 'park'; say(p.name + ' 發出綠化令，' + o.name + ' 的' + T(tg).name + '從' + was + '變成' + lvName(tg) + '，再也收不到過路費'); V.burst(tg); UI.bubble(o, '我的搖錢樹！', 'sad'); break; }
       case 'remodel': {
+        if (T(tg).kind === 'lot') { const l0 = L(tg); l0.shop = !isShop(tg); say(p.name + ' 把' + T(tg).name + (l0.shop ? '改成連鎖店，全島 ' + shopCount(p.id) + ' 家' : '改回木屋')); V.burst(tg); Snd.play('build'); break; }
         const l = L(tg), diff = k => Math.max(0, valueAs(tg, k) - value(tg));
         const nf = p.ai ? (['hotel', 'mall', 'gas'].find(k => k !== l.fac && funds(p) - diff(k) >= AIc(p).reserve * S.index) || '')
           : await UI.ask({ title: '改建' + T(tg).name, deed: tg, text: '現在是' + lvName(tg) + '，要改成什麼？等級不變。',
@@ -541,7 +553,7 @@
         case 'nail': { const o = fs.filter(q => q.veh !== 'walk').sort((x, y) => worth(y) - worth(x))[0]; if (o && rnd() < a.card * 0.7) { tg = o.id; use = true; } break; }
         case 'whistle': if (danger(p, p.dir) > 2500 * S.index) { const o = fs.slice().sort((x, y) => danger(p, p.dir) - 0)[0]; tg = o.id; use = rnd() < a.card; } break;
         case 'green': { let b = -1; for (let i = 0; i < N; i++) if (tileOk(p, id, i) && (b < 0 || rent(i) > rent(b))) b = i; if (b >= 0) { tg = b; use = true; } break; }
-        case 'remodel': { const m = lotsOf(p).filter(i => L(i).fac === 'park' && L(i).lv > 0); if (m.length && funds(p) - (valueAs(m[0], 'hotel') - value(m[0])) >= a.reserve * S.index) { tg = m[0]; use = true; } break; }
+        case 'remodel': { const m = lotsOf(p).filter(i => L(i).fac === 'park' && L(i).lv > 0); if (!m.length) { const h = lotsOf(p).filter(i => T(i).kind === 'lot' && L(i).lv === 1 && !isShop(i) && streetCount(i) < 2 && shopCount(p.id) >= 2); if (h.length) { tg = h[0]; use = true; } break; } if (m.length && funds(p) - (valueAs(m[0], 'hotel') - value(m[0])) >= a.reserve * S.index) { tg = m[0]; use = true; } break; }
         case 'quake':
         case 'termite': { let b = -1; for (let i = 0; i < N; i++) if (tileOk(p, id, i) && L(i).lv >= 2 && (b < 0 || rent(i) > rent(b))) b = i; if (b >= 0) { tg = b; use = true; } break; }
         case 'lantern': { const m = lotsOf(p).filter(i => tileOk(p, id, i) && L(i).lv >= 2).sort((x, y) => rent(y) - rent(x)); if (m.length) { tg = m[0]; use = true; } break; }
@@ -578,6 +590,7 @@
     if (!p.out && !S.over && p.bomb > 0) { p.bomb--; UI.refresh(); if (p.bomb <= 0) await explode(p); }   // 定時炸彈每過一個回合倒數一次
   }
   async function turnBody(p) {
+    tidy();
     S.cur = p.id; V.follow(p.id); UI.refresh();
     if (p.skip > 0) { p.skip--; say(p.name + ' ' + p.skipWhy + '，這回合暫停' + (p.skip ? '（還要 ' + p.skip + ' 回合）' : '')); await G.sleep(1000); return; }
     if (p.spirit) {
@@ -693,7 +706,7 @@
     const order = [0, 1, 2, 3, 4, 5].sort(() => rnd() - 0.5);
     blank(0, [0, 1, 2, 3].map(i => ({ id: i, ci: order[i], name: '', ai: true, out: false, pos: 0, dir: 1, veh: D.VEH_ORDER[i % 3], spirit: null, stk: [], cost: [], cards: [], cash: 0, dep: 0, loan: 0 })), 0);
     S.over = true; S.players.forEach(p => { p.pos = ri(N); });
-    S.lots.forEach((l, i) => { if (l && rnd() < 0.75) { l.o = ri(4); l.lv = ri(maxLv(i) + 1); if (T(i).kind === 'big' && l.lv) l.fac = pickR(Object.keys(D.FAC)); } });
+    S.lots.forEach((l, i) => { if (l && rnd() < 0.75) { l.o = ri(4); l.lv = ri(maxLv(i) + 1); l.shop = T(i).kind === 'lot' && l.lv === 1 && rnd() < 0.6; if (T(i).kind === 'big' && l.lv) l.fac = pickR(Object.keys(D.FAC)); } });
     V.setMap(map); S.players.forEach(p => V.place(p.id, p.pos)); V.demo(true);
   };
 })(window.IT);

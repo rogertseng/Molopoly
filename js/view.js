@@ -177,13 +177,13 @@
     const own = pcol(st, l.o); o.pad.material.color.set(IT.Art.shade(own, 0.45));
     if (l.lv === 0 || (t.kind === 'big' && !l.fac)) { Sc.claimed(g, own); return; }
     if (t.kind === 'big') { const f = D.FAC[l.fac], h = Sc.facility(g, l.fac, l.lv, own), sp = sprite(sealTex(f.g, f.c), 0.7); sp.position.set(0, h + 0.5, 0); g.add(sp); }
-    else Sc.house(g, l.lv, own);
+    else if (l.shop) Sc.shop(g, own); else Sc.house(g, l.lv, own);
     if (l.boost > 0) [-1, 1].forEach(s => { Sc.add(g, Sc.geo.uCyl, col('#3b2a20'), s * 0.78, 0.55, 0.8, 0.012, 1.1, 0.012); Sc.add(g, Sc.geo.uSph, M.mat('#e8343a', 'glow'), s * 0.78, 1.05, 0.8, 0.14, 0.18, 0.14).castShadow = false; });
   }
   function syncState(st) {
     map.path.forEach(t => {
       if (t.kind === 'sp') return;
-      const l = st.lots[t.i], o = lots[t.i], sig = l.o + '|' + l.lv + '|' + l.fac + '|' + (l.boost > 0) + '|' + (l.o < 0 ? IT.G.price(t.i) : st.players[l.o].ci);
+      const l = st.lots[t.i], o = lots[t.i], sig = l.o + '|' + l.lv + '|' + l.fac + '|' + (l.shop ? 's' : '') + '|' + (l.boost > 0) + '|' + (l.o < 0 ? IT.G.price(t.i) : st.players[l.o].ci);
       if (sig === o.sig) return;
       const key = l.o < 0 ? -1 : l.o * 10 + l.lv;
       if (o.sig && key !== o.key && key >= 0) { o.grow = 0; dust(t.lot.x * TS, TOP + 0.3, t.lot.y * TS, 6, 0.6); }   // 新蓋好的房子彈出來
