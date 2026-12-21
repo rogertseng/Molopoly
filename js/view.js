@@ -20,16 +20,16 @@
     const big = t.kind === 'big' || t.kind === 'ext', key = 'tile' + (t.kind === 'sp' ? t.t : big ? 'big' : 'lot' + t.d);
     return canvasTex(key, 256, 256, (k) => {
       k.fillStyle = '#f4e8cc'; k.fillRect(0, 0, 256, 256); k.lineWidth = 12; k.strokeStyle = '#cdbb90'; k.strokeRect(6, 6, 244, 244);
-      if (t.kind === 'sp') { const m = D.TILE[t.t]; k.beginPath(); k.arc(128, 128, 92, 0, PI * 2); k.fillStyle = m.c; k.fill(); k.lineWidth = 10; k.strokeStyle = '#fff'; k.stroke(); glyph(k, m.g, 128, 128, 108); }
+      if (t.kind === 'sp') { const m = D.TILE[t.t]; k.beginPath(); k.arc(128, 128, 92, 0, PI * 2); k.fillStyle = m.c; k.fill(); k.lineWidth = 10; k.strokeStyle = '#fff'; k.stroke(); if (!IT.Icon.draw(k, t.t, 128, 128, 128, '#fff', m.c)) glyph(k, m.g, 128, 128, 108); }
       else {
         const c = big ? '#f2a71b' : D.DCOLORS[t.d % 12]; rr(k, 32, 32, 192, 192, 28); k.fillStyle = c; k.fill(); rr(k, 56, 56, 144, 144, 16); k.fillStyle = 'rgba(255,255,255,.28)'; k.fill();
-        if (big) glyph(k, '大', 128, 128, 92);
+        if (big) IT.Icon.draw(k, 'big', 128, 128, 118, '#fff', c);   // 大型用地：一排大樓
         else { k.fillStyle = 'rgba(255,255,255,.75)'; k.beginPath(); k.moveTo(128, 76); k.lineTo(178, 122); k.lineTo(164, 122); k.lineTo(164, 172); k.lineTo(92, 172); k.lineTo(92, 122); k.lineTo(78, 122); k.closePath(); k.fill(); }
       }
     });
   }
-  function sealTex(g, c) {
-    return canvasTex('seal' + g + c, 128, 128, (k) => { k.beginPath(); k.arc(64, 64, 54, 0, PI * 2); k.fillStyle = c; k.fill(); k.lineWidth = 8; k.strokeStyle = '#fff'; k.stroke(); glyph(k, g, 64, 64, 64); });
+  function sealTex(id, g, c) {
+    return canvasTex('seal' + id + c, 128, 128, (k) => { k.beginPath(); k.arc(64, 64, 54, 0, PI * 2); k.fillStyle = c; k.fill(); k.lineWidth = 8; k.strokeStyle = '#fff'; k.stroke(); if (!IT.Icon.draw(k, id, 64, 64, 70, '#fff', c)) glyph(k, g, 64, 64, 64); });
   }
   function skyTex() {
     return canvasTex('sky', 16, 256, (k) => { const g = k.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, '#2f95d6'); g.addColorStop(0.36, '#7fcdee'); g.addColorStop(0.5, '#dff5f6'); g.addColorStop(1, '#dff5f6'); k.fillStyle = g; k.fillRect(0, 0, 16, 256); });
@@ -177,7 +177,7 @@
     if (l.o < 0) { o.pad.material.color.set(t.area ? '#e6d9ae' : '#b9dc94'); Sc.forSale(g, shortPrice(IT.G.price(t.i)), t.kind === 'big' ? '#d98f1f' : D.DCOLORS[t.d % 12]); return; }
     const own = pcol(st, l.o); o.pad.material.color.set(IT.Art.shade(own, 0.45));
     if (l.lv === 0 || (t.kind === 'big' && !l.fac)) { Sc.claimed(g, own); return; }
-    if (t.kind === 'big') { const f = D.FAC[l.fac], h = Sc.facility(g, l.fac, l.lv, own), sp = sprite(sealTex(f.g, f.c), 0.7); sp.position.set(0, h + 0.5, 0); g.add(sp); }
+    if (t.kind === 'big') { const f = D.FAC[l.fac], h = Sc.facility(g, l.fac, l.lv, own), sp = sprite(sealTex(l.fac, f.g, f.c), 0.7); sp.position.set(0, h + 0.5, 0); g.add(sp); }
     else if (l.shop) Sc.shop(g, own); else Sc.house(g, l.lv, own);
     if (l.boost > 0) [-1, 1].forEach(s => { Sc.add(g, Sc.geo.uCyl, col('#3b2a20'), s * 0.78, 0.55, 0.8, 0.012, 1.1, 0.012); Sc.add(g, Sc.geo.uSph, M.mat('#e8343a', 'glow'), s * 0.78, 1.05, 0.8, 0.14, 0.18, 0.14).castShadow = false; });
   }
