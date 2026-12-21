@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>島嶼大亨</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="map"></canvas>
+
+<!-- 標題畫面 -->
+<section id="title" class="screen">
+  <div class="title-box">
+    <p class="kicker">擲骰・置產・炒股・鬥智</p>
+    <h1 class="logo">島嶼大亨</h1>
+    <p class="tagline">二到四人同樂的島嶼地產桌遊</p>
+    <div class="title-menu">
+      <button type="button" class="btn primary big" id="tNew">新遊戲</button>
+      <button type="button" class="btn big" id="tLoad" hidden>繼續遊戲</button>
+      <button type="button" class="btn big ghost" id="tHelp">遊戲說明</button>
+    </div>
+  </div>
+</section>
+
+<!-- 開局設定 -->
+<section id="setup" class="screen" hidden>
+  <div class="panel setup-box">
+    <h2>開局設定</h2>
+    <h3>選一座島</h3>
+    <div id="mapList" class="maplist"></div>
+    <h3>誰要玩</h3>
+    <div id="slotList" class="slotlist"></div>
+    <h3>規則</h3>
+    <div class="opts">
+      <label for="optCash">起始資金
+        <select id="optCash"><option value="10000">現金與存款各 $10,000</option><option value="20000">現金與存款各 $20,000</option><option value="40000">現金與存款各 $40,000</option></select></label>
+      <label for="optVeh">起始交通工具
+        <select id="optVeh"><option value="walk">步行（1 顆骰）</option><option value="scooter">機車（最多 2 顆骰）</option><option value="car">汽車（最多 3 顆骰）</option></select></label>
+      <label for="optDays">遊戲長度
+        <select id="optDays"><option value="30">30 天（短局）</option><option value="60">60 天（標準）</option><option value="100">100 天（長局）</option><option value="0">不限天數，打到破產</option></select></label>
+    </div>
+    <p class="err" id="setupErr"></p>
+    <div class="setup-foot">
+      <button type="button" class="btn ghost" id="sBack">返回</button>
+      <button type="button" class="btn primary big" id="sStart">開始遊戲</button>
+    </div>
+  </div>
+</section>
+
+<!-- 遊戲中介面 -->
+<section id="hud" hidden>
+  <header id="topbar" class="panel">
+    <b class="mini-logo">島嶼大亨</b>
+    <span class="chip" id="date"></span>
+    <span class="chip" id="daycount"></span>
+    <span class="chip" id="tod"></span>
+    <span class="chip" id="idx"></span>
+    <span class="chip" id="pot"></span>
+    <span id="news" class="news"></span>
+    <button type="button" class="btn small" id="btnSpeed">速度 1×</button>
+    <button type="button" class="btn small" id="btnMusic">音樂：關</button>
+    <button type="button" class="btn small" id="btnSfx">音效：開</button>
+    <button type="button" class="btn small" id="btnMenu">選單</button>
+  </header>
+
+  <aside id="players"></aside>
+
+  <div id="banner"></div>
+  <div id="pickhint" class="panel" hidden><span id="pickText"></span><button type="button" class="btn small" id="pickCancel">取消</button></div>
+
+  <div id="logbox" class="panel">
+    <div class="logline"><span id="ticker"></span><button type="button" class="btn small ghost" id="logToggle">紀錄</button></div>
+    <ul id="log"></ul>
+  </div>
+
+  <div id="minibox" class="panel" title="點小地圖可以把鏡頭移過去"><canvas id="minimap" width="230" height="170"></canvas></div>
+  <div id="camctl">
+    <button type="button" class="btn ghost" id="btnRotL" title="向左旋轉視角（Q）">↺ 左轉</button>
+    <button type="button" class="btn ghost" id="btnRotR" title="向右旋轉視角（E）">右轉 ↻</button>
+  </div>
+  <nav id="dock">
+    <button type="button" class="btn" id="btnCards" disabled>道具</button>
+    <button type="button" class="btn" id="btnStocks" disabled>股市</button>
+    <button type="button" class="btn primary roll" id="btnRoll" disabled>擲骰子</button>
+    <button type="button" class="btn" id="btnDice" disabled>1 顆骰</button>
+    <button type="button" class="btn" id="btnAssets" disabled>資產</button>
+    <button type="button" class="btn ghost" id="btnView">看全島</button>
+  </nav>
+</section>
+
+<div id="dicebox" hidden></div>
+<div id="modal" hidden></div>
+<pre id="testout" hidden></pre>
+
+<script src="lib/three.min.js"></script>
+<script src="js/data.js"></script>
+<script src="js/art.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/models.js"></script>
+<script src="js/chars.js"></script>
+<script src="js/scenery.js"></script>
+<script src="js/view.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/game.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
