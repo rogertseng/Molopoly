@@ -301,7 +301,7 @@
   function deed(i) {
     const G = IT.G, S = G.S, t = G.map.path[i], l = S.lots[i], big = t.kind === 'big', c = big ? '#f2a71b' : D.DCOLORS[t.d % 12];
     let h = '<div class="deed" style="--dc:' + c + '"><div class="deed-h"><small>' + (big ? '大型用地' : esc(G.map.def.dist[t.d][0])) + '</small><b>' + esc(t.name) + '</b></div><div class="deed-b">' +
-      '<div class="deed-r"><span>地價</span><b>' + fmt(G.price(i)) + '</b></div><div class="deed-r"><span>每級建造費</span><b>' + fmt(G.upCost(i)) + '</b></div>' +
+      '<div class="deed-r"><span>地價</span><b>' + fmt(G.price(i)) + '</b></div><div class="deed-r"><span>蓋到下一級</span><b>' + (l.lv >= G.maxLv(i) ? '已蓋滿' : fmt(G.upCost(i)) + (big && !l.fac ? ' 起' : '')) + '</b></div>' +
       '<div class="deed-r"><span>持有人</span><b>' + (l.o >= 0 ? esc(S.players[l.o].name) : '無') + '</b></div>';
     if (!big) {
       let tot = 0; G.map.path.forEach(x => { if (x.kind === 'lot' && x.d === t.d) tot++; });
@@ -311,7 +311,7 @@
     } else {
       h += '<div class="deed-lv">' + (l.o >= 0 && l.fac ? [1, 2, 3, 4].map(lv => '<div' + (l.lv === lv ? ' class="on"' : '') + '><span>' + lv + ' 級' + D.FAC[l.fac].name + '</span><b>' + fmt(G.rentLv(i, lv)) + '</b></div>').join('')
         : Object.keys(D.FAC).map(k => '<div><span>' + D.FAC[k].name + ' 1 級</span><b>' + fmt(G.rentLv(i, 1, k)) + '</b></div>').join('')) + '</div>';
-      h += '<p>' + (l.fac ? D.FAC[l.fac].desc : '可以蓋旅館、商場或研究所，最高 4 級。') + '</p>';
+      h += '<p>' + (l.fac ? D.FAC[l.fac].desc : '可以蓋旅館、商場、研究所、公園或加油站，最高 4 級，越高級建造費越貴。') + '</p>';
     }
     return h + '</div></div>';
   }
@@ -349,7 +349,7 @@
     if (t.kind === 'sp') text = D.TILE[t.t].info;
     else {
       const l = S.lots[i], own = l.o >= 0 ? S.players[l.o].name : '無';
-      text = (t.kind === 'big' ? '大型用地' : G.map.def.dist[t.d][0]) + '・地價 ' + fmt(G.price(i)) + '・每級建造費 ' + fmt(G.upCost(i)) + '\n持有人：' + own + '・目前：' + G.lvName(i) + '・過路費 ' + fmt(G.rent(i));
+      text = (t.kind === 'big' ? '大型用地' : G.map.def.dist[t.d][0]) + '・地價 ' + fmt(G.price(i)) + '・蓋到下一級 ' + (l.lv >= G.maxLv(i) ? '已蓋滿' : fmt(G.upCost(i))) + '\n持有人：' + own + '・目前：' + G.lvName(i) + '・過路費 ' + fmt(G.rent(i));
       if (t.kind === 'lot') {
         const n = G.streetCount(i); if (n > 1) text += '\n同一條街持有 ' + n + ' 塊，過路費 ×' + (1 + 0.5 * (n - 1));
         text += '\n\n各級過路費\n' + D.LV.map((nm, lv) => nm + ' ' + fmt(G.rentLv(i, lv))).join('　');
@@ -386,7 +386,7 @@
     '角色：每個角色有一項專屬能力，開局選角色時可以看到。\n' +
     '交通工具：開局預設每人一台機車（開局設定可以改）。步行每回合擲 1 顆骰，機車最多 2 顆，汽車最多 3 顆，要擲幾顆每回合自己選；車行可以買車或升級。車子可能被圖釘或意外弄壞。\n' +
     '加蓋：買下土地後，要等之後再停到這塊地上才能加蓋，每次停留升一級。\n' +
-    '土地：停在無主的地可以買，停在自己的地可以加蓋，停在別人的地要付過路費。同一條街買越多塊，過路費越高。大型用地可以蓋旅館、商場或研究所。\n' +
+    '土地：停在無主的地可以買，停在自己的地可以加蓋，停在別人的地要付過路費。同一條街買越多塊，過路費越高；加蓋的費用一級比一級貴，過路費也漲得更快。大型用地占四格，可以蓋旅館、商場、研究所、公園或加油站。\n' +
     '錢：現金放在身上會被抽稅、被偷；存進銀行有利息。付不出錢時依序動用存款、賣股票、賣地，都不夠就破產。\n' +
     '股市：八家公司每天漲跌，新聞和道具會影響走勢。看漲可以買進，看跌可以放空（先押保證金，跌了回補就賺價差；漲太多會被強制回補）。\n' +
     '道具：用點數在雜貨舖換。點數靠擲骰子、經過起點和集點站累積。\n' +

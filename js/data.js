@@ -108,12 +108,18 @@ window.IT = window.IT || {};
 
   /* ---------- 建築 ---------- */
   D.LV = ['空地', '木屋', '磚房', '樓房', '大廈', '地標'];
-  D.RENT = [0.12, 0.4, 0.8, 1.3, 1.9, 2.8];
-  D.HOTEL = [0, 0.6, 1.1, 1.7, 2.5];
+  D.RENT = [0.1, 0.35, 0.8, 1.5, 2.6, 4.2];          // 一般土地各級的過路費（× 地價）
+  D.UP = [0.5, 0.8, 1.2, 1.8, 2.6];                  // 一般土地蓋到下一級的費用（× 地價），越高級越貴
+  D.UPBIG = [0.8, 1.1, 1.5, 2.1];                    // 大型用地蓋到下一級的費用（× 地價）
+  D.HOTEL = [0, 0.7, 1.4, 2.4, 3.8];
+  D.GAS = { walk: 0.4, scooter: 1, car: 1.8 };       // 加油站的過路費依對方的交通工具打折或加成
+  D.PARK_UP = 0.1;                                   // 公園每一級讓持有人一般土地的過路費多幾成
   D.FAC = {
     hotel: { name: '旅館', g: '宿', c: '#e0669a', desc: '過路費最穩定，等級越高越貴。' },
     mall: { name: '商場', g: '商', c: '#f2a71b', desc: '你的土地越多，過路費越高。' },
-    lab: { name: '研究所', g: '研', c: '#2fb5a8', desc: '過路費低，但每週送你一張道具卡。' }
+    lab: { name: '研究所', g: '研', c: '#2fb5a8', desc: '過路費低，但每週送你一張道具卡。' },
+    park: { name: '公園', g: '園', c: '#5fb85a', desc: '建造費半價。每一級讓你所有一般土地的過路費多一成。' },
+    gas: { name: '加油站', g: '油', c: '#e2553a', desc: '依對方的交通工具收費：步行四折、機車原價、汽車加八成。' }
   };
 
   /* ---------- 道具卡 ---------- */
@@ -179,7 +185,7 @@ window.IT = window.IT || {};
       seq: 'SaaaCbbbKXNcccMBdddLCeeeHXPfffVGgggTMhhhCJXiiiKBjjjLNkkkPCXlllTG',
       dist: [['碼頭街', 600], ['椰林道', 700], ['市集巷', 900], ['石階路', 1100], ['梯田坡', 1300], ['溫泉鄉', 1600], ['學府路', 1900], ['織坊街', 2200], ['星光大道', 2500], ['銀河路', 2900], ['雙峰道', 3300], ['雲頂街', 3800]],
       big: [['椰影廣場', 3000], ['南峰觀景台', 3800], ['谷地市集', 4600], ['北峰天文台', 5600]], seed: 23, inner: 'peak' },
-    { id: 'atoll', name: '珊瑚環礁', desc: '72 格・14 條街。環礁圍著大潟湖，東西各有一個海灣，五塊大型用地，最長也最刺激。',
+    { id: 'atoll', name: '珊瑚環礁', desc: '72 格・14 條街。環礁圍著大潟湖，東西各有一個海灣，五塊大型用地，路線最曲折。',
       moves: 'R10 D3 R4 D5 L3 D4 R3 D4 L8 U3 L6 U5 R3 U4 L3 U4',
       seq: 'SaaaCbbbKXNcccMBdddLVeeeHXPfffCGgggTMhhhJXKiiiBNjjjLCkkkPXVlllTGmmmCXnnn',
       dist: [['貝殼灘', 600], ['棧橋路', 700], ['魚市街', 850], ['燈籠巷', 1000], ['海風道', 1200], ['珊瑚街', 1400], ['潮間路', 1600], ['帆船港', 1850], ['珍珠路', 2100], ['藍洞街', 2400], ['鯨歌大道', 2700], ['日出岬', 3000], ['皇冠灣', 3400], ['極光街', 3900]],
@@ -229,6 +235,16 @@ window.IT = window.IT || {};
       if (t.kind === 'sp') return;
       const opts = N4.map(d => at(t.x + d[0], t.y + d[1])).filter(c => c && c.path < 0 && c.lot < 0).sort((a, b) => (b.ext ? 1 : 0) - (a.ext ? 1 : 0));
       if (opts.length) { opts[0].lot = t.i; t.lot = { x: opts[0].x, y: opts[0].y }; } else { errs.push('第 ' + t.i + ' 格沒有建地'); t.lot = { x: t.x, y: t.y }; }
+    });
+    // 大型用地盡量占 2×2 格（往路的外側和旁邊擴），擠不下就占 1×2，再不行才維持一格。t.lot 改成整塊地的中心
+    path.forEach(t => {
+      if (t.kind !== 'big' || (t.lot.x === t.x && t.lot.y === t.y)) return;
+      const lx = t.lot.x, ly = t.lot.y, dx = lx - t.x, dy = ly - t.y;
+      const take = offs => { const cs = offs.map(o => at(lx + o[0], ly + o[1])); if (cs.some(c => !c || c.path >= 0 || c.lot >= 0 || c.site >= 0)) return false; cs.forEach(c => { c.lot = t.i; }); return true; };
+      for (let s = 1; s >= -1 && !t.area; s -= 2) { const sx = -dy * s, sy = dx * s; if (take([[dx, dy], [sx, sy], [dx + sx, dy + sy]])) t.area = { w: 2, h: 2, x: lx + (dx + sx) / 2, y: ly + (dy + sy) / 2 }; }
+      if (!t.area && take([[dx, dy]])) t.area = { w: dx ? 2 : 1, h: dy ? 2 : 1, x: lx + dx / 2, y: ly + dy / 2 };
+      if (!t.area) return;
+      t.area.dx = dx; t.area.dy = dy; t.lot = { x: t.area.x, y: t.area.y };
     });
     // 特殊格子旁邊留一格放地標建築
     path.forEach(t => {

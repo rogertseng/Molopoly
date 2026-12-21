@@ -65,6 +65,7 @@
       p.ai = false; G.resume(); UI.say(S.log[0] || '');
       setTimeout(() => {
         if (q.has('boom')) { const n = S.lots.length; G.S.mines = [(p.pos + 1) % n, (p.pos + 3) % n]; p.bomb = 2; UI.refresh(); if (+q.get('boom') > 1) { G.spd = 1; V.boom((p.pos + 1) % n); } }
+        if (q.has('fac')) { const ks = Object.keys(D.FAC), f = q.get('fac'); let n = 0; G.map.path.forEach(t => { if (t.kind !== 'big') return; const l = S.lots[t.i]; l.o = n % S.players.length; l.fac = D.FAC[f] ? f : ks[n % ks.length]; l.lv = q.has('lv') ? +q.get('lv') : 1 + (n + 3) % 4; if (!n && !q.has('look')) V.lookAt(t.lot.x, t.lot.y); n++; }); UI.refresh(); }   // 大型用地全部蓋上設施
         if (q.has('zoom')) V.zoom(+q.get('zoom'));
         if (q.has('rot')) V.rotate(+q.get('rot'));
         if (q.has('over')) V.overview();
@@ -74,6 +75,7 @@
         else if (name === 'dice') { G.spd = 1; V.diceHold = true; V.rollDice([2, 5, 6]).catch(() => {}); }
         else if (name === 'garage') G.garage(p).catch(() => {});
         else if (name === 'deed') { let own = -1; for (let i = 0; i < S.lots.length; i++) if (S.lots[i] && S.lots[i].o >= 0 && (own < 0 || S.lots[i].lv > S.lots[own].lv)) own = i; if (own >= 0) V.onTile(own); }
+        else if (name === 'pick') { const b = G.map.path.find(t => t.kind === 'big'); S.lots[b.i] = { o: p.id, lv: 0, fac: null, boost: 0 }; p.pos = b.i; V.place(p.id, p.pos); G.landLot(p, b.i).catch(() => {}); }   // 大型用地的設施選單
         else if (name === 'fx') { G.spd = 1; V.emote(0, 'happy'); V.emote(1, 'sad'); V.say(0, '收到過路費 $2,400', 'happy'); V.coins(1, 0); V.fireworks(true); }
         else if (UI[name]) { if (q.has('short')) { p.cash += 60000; G.shortStock(p, 1, 5); G.shortStock(p, 3, 2); UI.refresh(); } UI[name](p).catch(() => {}); }
       }, 400);

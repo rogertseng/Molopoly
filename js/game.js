@@ -23,17 +23,22 @@
   const tk = p => p.tickets || (p.tickets = p.ticket ? [p.ticket] : []);   // 這一期手上的彩券號碼（舊存檔只有一張）
   const funds = p => p.cash + p.dep, AIc = p => D.CHARS[p.ci].ai, perk = p => D.CHARS[p.ci].perk.id;
   const maxLv = i => T(i).kind === 'big' ? 4 : 5;
-  const price = i => r10(T(i).base * S.index), upCost = i => r10(T(i).base * 0.5 * S.index);
-  const value = i => r10(T(i).base * (1 + 0.5 * L(i).lv) * S.index);
+  /* 加蓋費逐級變貴（D.UP、D.UPBIG）；公園半價。value 是地價加上已經花掉的建造費 */
+  const upRate = (i, lv, fac) => { const big = T(i).kind === 'big', a = big ? D.UPBIG : D.UP; return a[Math.min(lv, a.length - 1)] * (big && fac === 'park' ? 0.5 : 1); };
+  const price = i => r10(T(i).base * S.index), upCost = (i, fac) => r10(T(i).base * upRate(i, L(i).lv, fac || L(i).fac) * S.index);
+  const value = i => { const l = L(i); let k = 1; for (let n = 0; n < l.lv; n++) k += upRate(i, n, l.fac); return r10(T(i).base * k * S.index); };
+  const parkLv = o => { let n = 0; if (o >= 0) for (let j = 0; j < N; j++) { const l = S.lots[j]; if (l && l.o === o && l.fac === 'park') n += l.lv; } return n; };
   const lotsOf = p => { const a = []; for (let i = 0; i < N; i++) if (S.lots[i] && S.lots[i].o === p.id) a.push(i); return a; };
   const canBuild = i => L(i).lv < maxLv(i) && (T(i).kind === 'lot' || !!L(i).fac);
   function streetCount(i) { const t = T(i), o = L(i).o; let n = 0; if (o < 0) return 0; for (let j = 0; j < N; j++) if (T(j).kind === 'lot' && T(j).d === t.d && L(j).o === o) n++; return n; }
   function rentLv(i, lv, fac) {
     const t = T(i), l = L(i); let r; fac = fac || l.fac;
-    if (t.kind === 'lot') r = t.base * D.RENT[lv] * (1 + 0.5 * Math.max(0, streetCount(i) - 1));
+    if (t.kind === 'lot') r = t.base * D.RENT[lv] * (1 + 0.5 * Math.max(0, streetCount(i) - 1)) * (1 + D.PARK_UP * parkLv(l.o));
     else if (lv === 0 || !fac) r = t.base * 0.1;
     else if (fac === 'hotel') r = t.base * D.HOTEL[lv];
     else if (fac === 'mall') r = t.base * lv * (0.15 + 0.05 * (l.o >= 0 ? lotsOf(P(l.o)).length : 1));
+    else if (fac === 'park') r = t.base * 0.05 * lv;
+    else if (fac === 'gas') r = t.base * 0.55 * lv;       // 機車的價錢；實際收費在 landLot 依交通工具調整
     else r = t.base * 0.2 * lv;
     if (l.boost > 0) r *= 2;
     const fx = t.kind === 'lot' && S.distFx[t.d]; if (fx) r *= fx.mul;
@@ -51,9 +56,9 @@
   const shortSize = p => shp(p).reduce((s, n, i) => s + n * S.stocks[i].price * 100, 0);
   const worth = p => Math.round(p.cash + p.dep - p.loan + propVal(p) + stockVal(p) + shortVal(p));
   const loanCap = p => Math.max(0, r10(20000 * S.index) - p.loan);
-  const buildCost = (p, i) => r10(upCost(i) * (perk(p) === 'builder' ? 0.75 : 1));
+  const buildCost = (p, i, fac) => r10(upCost(i, fac) * (perk(p) === 'builder' ? 0.75 : 1));
   const cardCost = (p, id) => perk(p) === 'haggle' ? Math.ceil(D.CARDS[id].cost * 0.7 / 5) * 5 : D.CARDS[id].cost;
-  Object.assign(G, { price, upCost, value, rent, rentLv, lvName, lotsOf, funds, worth, propVal, stockVal, shortVal, shp, maxLv, loanCap, streetCount, alive, foes, canBuild, buildCost, cardCost, tk });
+  Object.assign(G, { price, upCost, value, rent, rentLv, lvName, lotsOf, funds, worth, propVal, parkLv, stockVal, shortVal, shp, maxLv, loanCap, streetCount, alive, foes, canBuild, buildCost, cardCost, tk });
 
   function say(t) { S.log.unshift(t); if (S.log.length > 80) S.log.pop(); UI.say(t); }
   function talk(p, kind, mood) { if (rnd() < 0.45) UI.bubble(p, pickR(D.CHARS[p.ci].lines[kind]), mood); }
@@ -308,24 +313,30 @@
       const c = r10(price(i) * (perk(p) === 'cut' ? 0.9 : 1));
       if (funds(p) < c) { say(p.name + ' 買不起' + t.name); return; }
       const buy = p.ai ? funds(p) - c >= AIc(p).reserve * S.index
-        : await UI.ask({ title: '要買下這塊地嗎？', deed: i, text: (t.kind === 'big' ? '大型用地，買下後可以蓋旅館、商場或研究所。' : '同一條街買越多塊，過路費越高。') + (perk(p) === 'cut' ? '\n一刀砍價：只要 ' + fmt(c) + '。' : '') + '\n\n' + p.name + ' 有現金 ' + fmt(p.cash) + '、存款 ' + fmt(p.dep) + '。\n買下後要等下次再停到這裡才能加蓋。', options: [{ label: '買下', value: 1, primary: 1 }, { label: '不買', value: 0 }] });
+        : await UI.ask({ title: '要買下這塊地嗎？', deed: i, text: (t.kind === 'big' ? '大型用地，買下後可以蓋旅館、商場、研究所、公園或加油站。' : '同一條街買越多塊，過路費越高。') + (perk(p) === 'cut' ? '\n一刀砍價：只要 ' + fmt(c) + '。' : '') + '\n\n' + p.name + ' 有現金 ' + fmt(p.cash) + '、存款 ' + fmt(p.dep) + '。\n買下後要等下次再停到這裡才能加蓋。', options: [{ label: '買下', value: 1, primary: 1 }, { label: '不買', value: 0 }] });
       if (!buy) return;
       await charge(p, c); if (p.out) return;
       l.o = p.id; p.st.lots++; say(p.name + ' 買下' + t.name); Snd.play('buy'); V.burst(i); talk(p, 'buy', 'happy'); return;
     }
     if (l.o === p.id) {
       if (l.lv >= maxLv(i)) { say(t.name + '已經蓋到頂了'); return; }
-      const free = !!p.spirit && p.spirit.id === 'mouse', c = free ? 0 : buildCost(p, i);
-      if (funds(p) < c) { say(p.name + ' 的錢不夠加蓋' + t.name); return; }
+      const free = !!p.spirit && p.spirit.id === 'mouse';
       let fac = l.fac;
       if (t.kind === 'big' && !fac) {
-        if (p.ai) { if (!free && funds(p) - c < AIc(p).reserve * S.index) return; fac = lotsOf(p).length >= 6 ? 'mall' : rnd() < 0.25 ? 'lab' : 'hotel'; }
-        else {
-          fac = await UI.ask({ title: t.name + '：要蓋什麼？', deed: i, text: '建造費 ' + (free ? '由工匠鼠代付' : fmt(c)) + '。之後每次停留可以再升一級，最高 4 級。',
-            options: Object.keys(D.FAC).map(k => ({ label: D.FAC[k].name, desc: D.FAC[k].desc + ' 一級過路費 ' + fmt(rentLv(i, 1, k)), value: k })).concat([{ label: '先不蓋', value: '' }]) });
+        if (p.ai) {
+          const nl = lotsOf(p).filter(j => T(j).kind === 'lot').length, r = rnd();
+          fac = nl >= 6 ? (r < 0.6 ? 'mall' : 'park') : r < 0.2 ? 'lab' : r < 0.42 ? 'gas' : r < 0.52 && nl >= 3 ? 'park' : 'hotel';
+          if (!free && funds(p) - buildCost(p, i, fac) < AIc(p).reserve * S.index) return;
+        } else {
+          if (!free && funds(p) < buildCost(p, i, 'park')) { say(p.name + ' 的錢不夠在' + t.name + '蓋東西'); return; }
+          fac = await UI.ask({ title: t.name + '：要蓋什麼？', deed: i, text: (free ? '建造費由工匠鼠代付。' : '') + '之後每次停留可以再升一級，越高級越貴，最高 4 級。',
+            options: Object.keys(D.FAC).map(k => ({ label: D.FAC[k].name, desc: D.FAC[k].desc + (free ? ' ' : ' 建造費 ' + fmt(buildCost(p, i, k)) + '・') + '一級過路費 ' + fmt(rentLv(i, 1, k)), value: k })).concat([{ label: '先不蓋', value: '' }]) });
           if (!fac) return;
         }
-      } else {
+      }
+      const c = free ? 0 : buildCost(p, i, fac);
+      if (funds(p) < c) { say(p.name + ' 的錢不夠加蓋' + t.name); return; }
+      if (t.kind === 'big' && !l.fac) { /* 第一次蓋：上面已經選好要蓋什麼 */ } else {
         const up = p.ai ? (free || funds(p) - c >= AIc(p).reserve * S.index * AIc(p).build)
           : await UI.ask({ title: '要加蓋嗎？', deed: i, text: '這是你的地，目前是' + lvName(i) + '。\n' + (free ? '工匠鼠幫你免費加蓋' : '花 ' + fmt(c) + ' 加蓋') + '之後，過路費從 ' + fmt(rent(i)) + ' 變成 ' + fmt(rentLv(i, l.lv + 1)) + '。', options: [{ label: '加蓋', value: 1, primary: 1 }, { label: '先不要', value: 0 }] });
         if (!up) return;
@@ -337,14 +348,16 @@
     if (o.skip > 0 && (o.skipWhy.indexOf('診所') >= 0 || o.skipWhy.indexOf('迷霧') >= 0)) { say(o.name + ' 不在家，' + p.name + ' 這次免付過路費'); return; }
     if (p.spirit && p.spirit.id === 'turtle') { say('護身龜替 ' + p.name + ' 擋下了' + t.name + '的過路費 ' + fmt(r)); return; }
     if (perk(p) === 'dodge' && rnd() < 0.25) { say(p.name + ' 神出鬼沒，溜過了' + t.name + '，沒付過路費 ' + fmt(r)); UI.bubble(p, '咻——', 'happy'); return; }
+    if (l.fac === 'gas') r = r10(r * (D.GAS[p.veh] || D.GAS.walk));   // 加油站：車越好付越多
     if (perk(o) === 'plunder') r = r10(r * 1.2);
     const k = p.cards.indexOf('vip');
     if (k >= 0 && r >= 400 * S.index) { p.cards.splice(k, 1); await note(p, '貴賓券', p.name + ' 用貴賓券抵掉了' + t.name + '的過路費 ' + fmt(r) + '。', 'happy'); return; }
     if (p.spirit && p.spirit.id === 'cloud') r *= 2;
     if (o.spirit && o.spirit.id === 'frog') r *= 2;
-    await note(p, '過路費', p.name + ' 停在 ' + o.name + ' 的' + t.name + '（' + lvName(i) + '），付過路費 ' + fmt(r) + '。', 'sad');
+    await note(p, '過路費', p.name + ' 停在 ' + o.name + ' 的' + t.name + '（' + lvName(i) + '），付過路費 ' + fmt(r) + (l.fac === 'gas' ? '（' + D.VEH[p.veh || 'walk'].name + '的價錢）' : '') + '。', 'sad');
     await charge(p, r, o); talk(o, 'gain', 'happy'); if (!p.out) talk(p, 'pay', 'sad');
   }
+  G.landLot = landLot;
   async function land(p) {
     const i = p.pos, t = T(i);
     if (t.kind !== 'sp') return landLot(p, i);

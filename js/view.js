@@ -145,9 +145,11 @@
         return;
       }
       const rim = new T.Mesh(rimG, stdMat({ color: '#ffffff' })); rim.position.set(t.x * TS, TOP + 0.045, t.y * TS); rim.visible = false; world.add(rim); rims[t.i] = rim;
-      const pd = new T.Mesh(padG, stdMat({ color: '#b9dc94' })); pd.position.set(t.lot.x * TS, TOP + 0.04, t.lot.y * TS); pd.receiveShadow = true; pd.userData.idx = t.i; world.add(pd); targets.push(pd);
-      const g = new T.Group(); g.position.set(t.lot.x * TS, TOP + 0.08, t.lot.y * TS); g.rotation.y = Math.atan2(t.x - t.lot.x, t.y - t.lot.y); world.add(g);
-      lots[t.i] = { pad: pd, g, sig: '', key: -1, duck: 1, grow: 1 }; occl.push(lots[t.i]);
+      const ar = t.area, sc = ar ? (ar.w === 2 && ar.h === 2 ? 1.9 : 1.12) : 1;   // 大型用地占好幾格：地基放大、建築也放大
+      const pd = new T.Mesh(ar ? new T.BoxGeometry(ar.w * TS - 0.16, 0.08, ar.h * TS - 0.16) : padG, stdMat({ color: '#b9dc94' })); pd.position.set(t.lot.x * TS, TOP + 0.04, t.lot.y * TS); pd.receiveShadow = true; pd.userData.idx = t.i; world.add(pd); targets.push(pd);
+      if (ar) { const curb = new T.Mesh(new T.BoxGeometry(ar.w * TS - 0.02, 0.07, ar.h * TS - 0.02), stdMat({ color: '#d9a441' })); curb.position.set(t.lot.x * TS, TOP + 0.03, t.lot.y * TS); curb.receiveShadow = true; world.add(curb); }
+      const g = new T.Group(); g.position.set(t.lot.x * TS, TOP + 0.08, t.lot.y * TS); g.rotation.y = ar ? Math.atan2(-ar.dx, -ar.dy) : Math.atan2(t.x - t.lot.x, t.y - t.lot.y); g.scale.setScalar(sc); world.add(g);
+      lots[t.i] = { pad: pd, g, sc, sig: '', key: -1, duck: 1, grow: 1 }; occl.push(lots[t.i]);
     });
     // 湖上的小船與鴨子
     const lake = ponds.filter(q => [[1, 0], [-1, 0], [0, 1], [0, -1]].every(d => { const c = at(q.x + d[0], q.y + d[1]); return c && c.deco === 'water'; }));
@@ -171,7 +173,7 @@
   function shortPrice(n) { return n >= 1000 ? (n / 1000).toFixed(1).replace('.0', '') + 'k' : String(n); }
   function buildLot(t, l, st, o) {
     const g = o.g; while (g.children.length) g.remove(g.children[0]);
-    if (l.o < 0) { o.pad.material.color.set('#b9dc94'); Sc.forSale(g, shortPrice(IT.G.price(t.i)), t.kind === 'big' ? '#d98f1f' : D.DCOLORS[t.d % 12]); return; }
+    if (l.o < 0) { o.pad.material.color.set(t.area ? '#e6d9ae' : '#b9dc94'); Sc.forSale(g, shortPrice(IT.G.price(t.i)), t.kind === 'big' ? '#d98f1f' : D.DCOLORS[t.d % 12]); return; }
     const own = pcol(st, l.o); o.pad.material.color.set(IT.Art.shade(own, 0.45));
     if (l.lv === 0 || (t.kind === 'big' && !l.fac)) { Sc.claimed(g, own); return; }
     if (t.kind === 'big') { const f = D.FAC[l.fac], h = Sc.facility(g, l.fac, l.lv, own), sp = sprite(sealTex(f.g, f.c), 0.7); sp.position.set(0, h + 0.5, 0); g.add(sp); }
@@ -457,11 +459,11 @@
     // 擋在棋子前面的建築先壓低，才看得到人；新蓋的房子彈出來
     const cx = Math.sin(cam.yaw), cz = Math.cos(cam.yaw), ts2 = demo ? [] : Object.keys(tok).map(k => tok[k]);
     occl.forEach(o => {
-      let k = 1; const p = o.g.position;
-      for (let n = 0; n < ts2.length; n++) { const dx = p.x - ts2[n].x, dz = p.z - ts2[n].z, d = dx * cx + dz * cz; if (d > 0.8 && d < 4.6 && Math.abs(dx * cz - dz * cx) < 1.7) { k = 0.2; break; } }
+      let k = 1; const p = o.g.position, b = o.sc || 1;
+      for (let n = 0; n < ts2.length; n++) { const dx = p.x - ts2[n].x, dz = p.z - ts2[n].z, d = dx * cx + dz * cz; if (d > 0.8 && d < 4.6 * b && Math.abs(dx * cz - dz * cx) < 1.7 * b) { k = 0.2; break; } }
       o.duck += (k - o.duck) * (snap ? 1 : 0.18);
       if (o.grow < 1) o.grow = Math.min(1, o.grow + dt / 520);
-      const s = o.grow < 1 ? backOut(o.grow) : 1; o.g.scale.set(0.55 + 0.45 * s, Math.max(0.02, o.duck * s), 0.55 + 0.45 * s);
+      const s = o.grow < 1 ? backOut(o.grow) : 1; o.g.scale.set(b * (0.55 + 0.45 * s), b * Math.max(0.02, o.duck * s), b * (0.55 + 0.45 * s));
     });
     ticks.forEach(fn => fn(now));
     // 日夜：一天裡每位玩家各占一段時間，輪到的人回合進行中時間也繼續往前走
