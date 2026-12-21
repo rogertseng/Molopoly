@@ -17,13 +17,13 @@
 
   /* ---------- 貼圖 ---------- */
   function tileTex(t) {
-    const key = 'tile' + (t.kind === 'sp' ? t.t : t.kind + t.d);
+    const big = t.kind === 'big' || t.kind === 'ext', key = 'tile' + (t.kind === 'sp' ? t.t : big ? 'big' : 'lot' + t.d);
     return canvasTex(key, 256, 256, (k) => {
       k.fillStyle = '#f4e8cc'; k.fillRect(0, 0, 256, 256); k.lineWidth = 12; k.strokeStyle = '#cdbb90'; k.strokeRect(6, 6, 244, 244);
       if (t.kind === 'sp') { const m = D.TILE[t.t]; k.beginPath(); k.arc(128, 128, 92, 0, PI * 2); k.fillStyle = m.c; k.fill(); k.lineWidth = 10; k.strokeStyle = '#fff'; k.stroke(); glyph(k, m.g, 128, 128, 108); }
       else {
-        const c = t.kind === 'big' ? '#f2a71b' : D.DCOLORS[t.d % 12]; rr(k, 32, 32, 192, 192, 28); k.fillStyle = c; k.fill(); rr(k, 56, 56, 144, 144, 16); k.fillStyle = 'rgba(255,255,255,.28)'; k.fill();
-        if (t.kind === 'big') glyph(k, '大', 128, 128, 92);
+        const c = big ? '#f2a71b' : D.DCOLORS[t.d % 12]; rr(k, 32, 32, 192, 192, 28); k.fillStyle = c; k.fill(); rr(k, 56, 56, 144, 144, 16); k.fillStyle = 'rgba(255,255,255,.28)'; k.fill();
+        if (big) glyph(k, '大', 128, 128, 92);
         else { k.fillStyle = 'rgba(255,255,255,.75)'; k.beginPath(); k.moveTo(128, 76); k.lineTo(178, 122); k.lineTo(164, 122); k.lineTo(164, 172); k.lineTo(92, 172); k.lineTo(92, 122); k.lineTo(78, 122); k.closePath(); k.fill(); }
       }
     });
@@ -145,6 +145,7 @@
         return;
       }
       const rim = new T.Mesh(rimG, stdMat({ color: '#ffffff' })); rim.position.set(t.x * TS, TOP + 0.045, t.y * TS); rim.visible = false; world.add(rim); rims[t.i] = rim;
+      if (t.kind === 'ext') return;   // 大型用地的第二格路：地基和建築都算在主格
       const ar = t.area, sc = ar ? (ar.w === 2 && ar.h === 2 ? 1.9 : 1.12) : 1;   // 大型用地占好幾格：地基放大、建築也放大
       const pd = new T.Mesh(ar ? new T.BoxGeometry(ar.w * TS - 0.16, 0.08, ar.h * TS - 0.16) : padG, stdMat({ color: '#b9dc94' })); pd.position.set(t.lot.x * TS, TOP + 0.04, t.lot.y * TS); pd.receiveShadow = true; pd.userData.idx = t.i; world.add(pd); targets.push(pd);
       if (ar) { const curb = new T.Mesh(new T.BoxGeometry(ar.w * TS - 0.02, 0.07, ar.h * TS - 0.02), stdMat({ color: '#d9a441' })); curb.position.set(t.lot.x * TS, TOP + 0.03, t.lot.y * TS); curb.receiveShadow = true; world.add(curb); }
@@ -183,6 +184,7 @@
   function syncState(st) {
     map.path.forEach(t => {
       if (t.kind === 'sp') return;
+      if (t.kind === 'ext') { const l = st.lots[t.of]; rims[t.i].visible = l.o >= 0; if (l.o >= 0) rims[t.i].material.color.set(pcol(st, l.o)); return; }
       const l = st.lots[t.i], o = lots[t.i], sig = l.o + '|' + l.lv + '|' + l.fac + '|' + (l.shop ? 's' : '') + '|' + (l.boost > 0) + '|' + (l.o < 0 ? IT.G.price(t.i) : st.players[l.o].ci);
       if (sig === o.sig) return;
       const key = l.o < 0 ? -1 : l.o * 10 + l.lv;
@@ -343,11 +345,12 @@
 
   /* ---------- 選格 ---------- */
   V.pickTile = function (okFn) {
-    const ok = new Set(); map.path.forEach(t => { if (okFn(t.i)) ok.add(t.i); });
+    const ok = new Set(), lit = new Set(); map.path.forEach(t => { if (okFn(t.i)) { ok.add(t.i); lit.add(t.i); } });
+    map.path.forEach(t => { if (t.kind === 'ext' && ok.has(t.of)) lit.add(t.i); });   // 大型用地兩格一起亮，點哪格都行
     if (!V.failed) {
       V.overview();
       const g = new T.PlaneGeometry(TS, TS), mt = new T.MeshBasicMaterial({ color: '#fff200', transparent: true, opacity: 0.5, depthWrite: false });
-      ok.forEach(i => { const t = map.path[i], m = new T.Mesh(g, mt); m.rotation.x = -PI / 2; m.position.set(t.x * TS, TOP + 0.14, t.y * TS); scene.add(m); hl.push(m); });
+      lit.forEach(i => { const t = map.path[i], m = new T.Mesh(g, mt); m.rotation.x = -PI / 2; m.position.set(t.x * TS, TOP + 0.14, t.y * TS); scene.add(m); hl.push(m); });
     }
     return new Promise(res => { pick = { ok, res }; });
   };
@@ -375,7 +378,8 @@
   function click(px, py) {
     if (!map || demo || V.failed) return;
     const r = cv.getBoundingClientRect(); ndc.set((px - r.left) / W * 2 - 1, -(py - r.top) / H * 2 + 1); ray.setFromCamera(ndc, camera);
-    const hit = ray.intersectObjects(targets, false)[0], idx = hit ? hit.object.userData.idx : -1;
+    const hit = ray.intersectObjects(targets, false)[0]; let idx = hit ? hit.object.userData.idx : -1;
+    if (pick && idx >= 0 && !pick.ok.has(idx) && map.path[idx].kind === 'ext') idx = map.path[idx].of;
     if (pick) { if (idx >= 0 && pick.ok.has(idx)) V.resolvePick(idx); }
     else if (idx >= 0 && V.onTile) V.onTile(idx);
   }
@@ -521,7 +525,7 @@
     k.save(); k.translate(w / 2 - (X0 + X1) / 2 * s, (h - Y1 * s) / 2); k.scale(s, s);
     m.cells.filter(q => q.land).sort((a, b) => (a.x + a.y) - (b.x + b.y)).forEach(q => {
       const x = wx(q.x, q.y), y = wy(q.x, q.y); let c;
-      if (q.path >= 0) { const t = m.path[q.path]; c = t.kind === 'sp' ? D.TILE[t.t].c : t.kind === 'big' ? '#f2a71b' : D.DCOLORS[t.d % 12]; }
+      if (q.path >= 0) { const t = m.path[q.path]; c = t.kind === 'sp' ? D.TILE[t.t].c : t.kind === 'lot' ? D.DCOLORS[t.d % 12] : '#f2a71b'; }
       else c = q.deco === 'water' ? '#5fc6dc' : q.deco === 'hill' ? (q.h >= 2 ? '#a9ac9c' : '#5fa552') : q.sand ? '#f4e3b3' : '#8ccf6a';
       k.beginPath(); k.moveTo(x, y - HH * 1.03); k.lineTo(x + HW * 1.03, y); k.lineTo(x, y + HH * 1.03); k.lineTo(x - HW * 1.03, y); k.closePath(); k.fillStyle = c; k.fill();
       if (q.path >= 0) { k.lineWidth = 3; k.strokeStyle = '#fff7e6'; k.stroke(); }

@@ -19,6 +19,7 @@
 
   /* ---------- 查詢 ---------- */
   const T = i => map.path[i], L = i => S.lots[i], P = id => S.players[id];
+  const home = i => T(i).kind === 'ext' ? T(i).of : i;   // 大型用地占兩格路，第二格算在主格上
   const alive = () => S.players.filter(p => !p.out), foes = p => S.players.filter(o => o !== p && !o.out);
   const tk = p => p.tickets || (p.tickets = p.ticket ? [p.ticket] : []);   // 這一期手上的彩券號碼（舊存檔只有一張）
   const funds = p => p.cash + p.dep, AIc = p => D.CHARS[p.ci].ai, perk = p => D.CHARS[p.ci].perk.id;
@@ -306,7 +307,7 @@
       p.pos = (p.pos + p.dir + N) % N; Snd.play('step'); await V.hopTo(p.id, p.pos);
       if (T(p.pos).t === 'S' && p.dir === 1) { const s = X(D.SALARY * (perk(p) === 'salary' ? 1.5 : 1)); gain(p, s); p.pts += 20; say(p.name + ' 經過起點，領薪水 ' + fmt(s)); }
       const r = await stepOn(p); if (r === 'halt') return false;
-      if (k < n - 1) { await passGas(p); if (p.out) return false; }
+      if (k < n - 1 && !(k === n - 2 && home((p.pos + p.dir + N) % N) === p.pos)) { await passGas(p); if (p.out) return false; }   // 下一步就停在同一塊地的另一格：不重複收
       if (p.bomb > 0) { const o = foes(p).find(q => q.pos === p.pos && !q.bomb); if (o) { o.bomb = p.bomb; p.bomb = 0; say(p.name + ' 經過 ' + o.name + ' 身邊，定時炸彈跳到 ' + o.name + ' 身上'); UI.bubble(o, '怎麼丟給我！', 'sad'); UI.refresh(); await G.sleep(500); } }
       if (r === 'stop') break;
       if (T(p.pos).t === 'B' && k < n - 1) await bank(p);
@@ -319,7 +320,7 @@
       const c = r10(price(i) * (perk(p) === 'cut' ? 0.9 : 1));
       if (funds(p) < c) { say(p.name + ' 買不起' + t.name); return; }
       const buy = p.ai ? funds(p) - c >= AIc(p).reserve * S.index
-        : await UI.ask({ title: '要買下這塊地嗎？', deed: i, text: (t.kind === 'big' ? '大型用地，買下後可以蓋旅館、商場、研究所、公園或加油站。' : '同一條街買越多塊，過路費越高。') + (perk(p) === 'cut' ? '\n一刀砍價：只要 ' + fmt(c) + '。' : '') + '\n\n' + p.name + ' 有現金 ' + fmt(p.cash) + '、存款 ' + fmt(p.dep) + '。\n買下後要等下次再停到這裡才能加蓋。', options: [{ label: '買下', value: 1, primary: 1 }, { label: '不買', value: 0 }] });
+        : await UI.ask({ title: '要買下這塊地嗎？', deed: i, text: (t.kind === 'big' ? '大型用地，占兩格路，別人停在哪一格都要付錢。買下後可以蓋旅館、商場、研究所、公園或加油站。' : '同一條街買越多塊，過路費越高。') + (perk(p) === 'cut' ? '\n一刀砍價：只要 ' + fmt(c) + '。' : '') + '\n\n' + p.name + ' 有現金 ' + fmt(p.cash) + '、存款 ' + fmt(p.dep) + '。\n買下後要等下次再停到這裡才能加蓋。', options: [{ label: '買下', value: 1, primary: 1 }, { label: '不買', value: 0 }] });
       if (!buy) return;
       await charge(p, c); if (p.out) return;
       l.o = p.id; p.st.lots++; say(p.name + ' 買下' + t.name); Snd.play('buy'); V.burst(i); talk(p, 'buy', 'happy'); return;
@@ -374,8 +375,10 @@
     if (l.fac === 'mall' && l.lv >= 3 && !o.out) { const n = 20 * (l.lv - 2); o.pts += n; say(o.name + ' 的商場集點活動，多拿 ' + n + ' 點'); }
   }
   G.landLot = landLot;
+  G.land = p => land(p);
   async function land(p) {
     const i = p.pos, t = T(i);
+    if (t.kind === 'ext') return landLot(p, t.of);
     if (t.kind !== 'sp') return landLot(p, i);
     switch (t.t) {
       case 'S': { const b = X(D.SALARY / 2); gain(p, b); say(p.name + ' 剛好停在起點，多領 ' + fmt(b)); break; }
@@ -428,7 +431,7 @@
   function usable(p, id) {
     const t = D.CARDS[id].t;
     if (t === 'auto') return '這張會在該付過路費時自動使用，不用手動打出。';
-    if (t === 'here') { const l = S.lots[p.pos]; if (!l || l.o < 0 || l.o === p.id) return '要站在對手的地上才能用。'; return funds(p) < value(p.pos) ? '資金不夠買下這塊地。' : ''; }
+    if (t === 'here') { const h = home(p.pos), l = S.lots[h]; if (!l || l.o < 0 || l.o === p.id) return '要站在對手的地上才能用。'; return funds(p) < value(h) ? '資金不夠買下這塊地。' : ''; }
     if (t === 'foeLot' || t === 'ownLot') { for (let i = 0; i < N; i++) if (tileOk(p, id, i)) return ''; return t === 'ownLot' ? '你現在沒有可以用這張卡的地。' : id === 'green' ? '對手沒有可以綠化的設施。' : '對手沒有建築可以拆。'; }
     if (t === 'anyone') return alive().some(o => o.spirit) ? '' : '現在沒有人身上有島靈。';
     if (id === 'nail') return foes(p).some(o => o.veh !== 'walk') ? '' : '對手都沒有車。';
@@ -458,7 +461,7 @@
         else say(o.name + ' 手上沒有道具，喜鵲白跑一趟'); break;
       case 'nail': o = P(tg); say(p.name + ' 撒了圖釘，' + o.name + ' 的' + D.VEH[o.veh].name + '爆胎報廢'); setVeh(o, 'walk'); UI.bubble(o, '我的車！', 'sad'); break;
       case 'audit': { o = P(tg); const a = r10(o.cash * 0.15); say(p.name + ' 寄查帳單給 ' + o.name + '，要補繳 ' + fmt(a)); await charge(o, a); break; }
-      case 'seize': { const i = p.pos, l = L(i), v = value(i); o = P(l.o); await charge(p, v, o); if (!p.out) { l.o = p.id; say(p.name + ' 用強購令以 ' + fmt(v) + ' 買走 ' + o.name + ' 的' + T(i).name); V.burst(i); } break; }
+      case 'seize': { const i = home(p.pos), l = L(i), v = value(i); o = P(l.o); await charge(p, v, o); if (!p.out) { l.o = p.id; say(p.name + ' 用強購令以 ' + fmt(v) + ' 買走 ' + o.name + ' 的' + T(i).name); V.burst(i); } break; }
       case 'potluck': { const a = alive(), avg = Math.round(a.reduce((s, q) => s + q.cash, 0) / a.length); a.forEach(q => { q.cash = avg; }); say(p.name + ' 煮了大鍋飯，所有人的現金平分成 ' + fmt(avg)); break; }
       case 'bell': o = P(tg); if (o.spirit) { say(p.name + ' 搖鈴趕走了 ' + o.name + ' 身上的' + D.SPIRITS[o.spirit.id].name); o.spirit = null; } break;
       case 'lantern': L(tg).boost = 5; say(p.name + ' 在' + T(tg).name + '掛上花燈，過路費加倍 5 天'); break;
@@ -501,7 +504,7 @@
 
   /* ---------- 電腦玩家 ---------- */
   function score(p, j) {
-    const l = S.lots[j], t = T(j);
+    j = home(j); const l = S.lots[j], t = T(j);
     if (l) {
       if (l.o < 0) return funds(p) - price(j) >= AIc(p).reserve * S.index ? 400 : 0;
       if (l.o === p.id) return canBuild(j) ? 300 : 0;
@@ -559,10 +562,10 @@
         case 'lantern': { const m = lotsOf(p).filter(i => tileOk(p, id, i) && L(i).lv >= 2).sort((x, y) => rent(y) - rent(x)); if (m.length) { tg = m[0]; use = true; } break; }
         case 'robot':
         case 'crew': { const m = lotsOf(p).filter(i => tileOk(p, id, i)).sort((x, y) => T(y).base - T(x).base); if (m.length) { tg = m[0]; use = true; } break; }
-        case 'seize': use = funds(p) - value(p.pos) >= a.reserve * S.index; break;
+        case 'seize': use = funds(p) - value(home(p.pos)) >= a.reserve * S.index; break;
         case 'ferry': { let b = -1; for (let i = 0; i < N; i++) if (S.lots[i] && L(i).o < 0 && price(i) <= funds(p) - a.reserve * S.index && (b < 0 || T(i).base > T(b).base)) b = i; if (b >= 0 && !p.stay && !p.fixed && rnd() < a.card) { tg = b; use = true; } break; }
         case 'wind': use = danger(p, p.dir) > danger(p, -p.dir) + 1500 * S.index; break;
-        case 'nap': { const l = S.lots[p.pos]; use = !!l && l.o === p.id && canBuild(p.pos) && funds(p) - upCost(p.pos) >= a.reserve * S.index && !p.fixed && p.warp < 0; break; }
+        case 'nap': { const h = home(p.pos), l = S.lots[h]; use = !!l && l.o === p.id && canBuild(h) && funds(p) - upCost(h) >= a.reserve * S.index && !p.fixed && p.warp < 0; break; }
         case 'potluck': { const avg = fs.reduce((s, q) => s + q.cash, 0) / fs.length; use = p.cash < avg * 0.5; break; }
         case 'bell': if (p.spirit && !D.SPIRITS[p.spirit.id].good) { tg = p.id; use = true; } else if (rich.spirit && D.SPIRITS[rich.spirit.id].good) { tg = rich.id; use = true; } break;
         case 'good': { let b = -1; p.stk.forEach((n, i) => { if (n > 0 && (b < 0 || n > p.stk[b])) b = i; }); if (b >= 0 && S.stocks[b].force <= 0) { tg = b; use = true; } break; }
@@ -683,8 +686,8 @@
   }
   function blank(mapIdx, players, days) {
     map = G.map = D.buildMap(D.MAPS[mapIdx]); N = map.n;
-    S = G.S = { v: 3, map: mapIdx, day: 1, index: 1, cur: 0, over: false, log: [], opt: { days }, players,
-      lots: map.path.map(t => t.kind === 'sp' ? null : { o: -1, lv: 0, fac: null, boost: 0 }), rocks: [], nets: [], mines: [], spirits: [],
+    S = G.S = { v: 4, map: mapIdx, day: 1, index: 1, cur: 0, over: false, log: [], opt: { days }, players,
+      lots: map.path.map(t => t.kind === 'lot' || t.kind === 'big' ? { o: -1, lv: 0, fac: null, boost: 0 } : null), rocks: [], nets: [], mines: [], spirits: [],
       stocks: D.STOCKS.map(s => ({ price: s.p, hist: [s.p], chg: 0, trend: 0, force: 0, dir: 1 })), secFx: {}, distFx: {}, jackpot: 5000 };
     for (let i = 0, k = Math.max(3, Math.min(5, Math.round(N / 22))); i < k; i++) spawnSpirit();
     for (let i = 0; i < 14; i++) tickStocks();
@@ -697,7 +700,7 @@
   };
   G.load = function () {
     let d = null; try { d = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
-    if (!d || d.v !== 3 || !D.MAPS[d.map] || d.over) { clearSave(); return false; }
+    if (!d || d.v !== 4 || !D.MAPS[d.map] || d.over) { clearSave(); return false; }   // v4：地圖加長、大型用地占兩格路，舊存檔的格子對不上
     G.abort(); map = G.map = D.buildMap(D.MAPS[d.map]); S = G.S = d; begin(); return true;
   };
   /* 標題畫面的展示用島嶼：隨機蓋一些房子，不進行遊戲 */

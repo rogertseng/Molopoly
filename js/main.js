@@ -77,7 +77,7 @@
         else if (name === 'garage') G.garage(p).catch(() => {});
         else if (name === 'deed' && q.has('shops')) V.onTile(G.map.path.find(t => G.isShop(t.i)).i);
         else if (name === 'deed') { let own = -1; for (let i = 0; i < S.lots.length; i++) if (S.lots[i] && S.lots[i].o >= 0 && (own < 0 || S.lots[i].lv > S.lots[own].lv)) own = i; if (own >= 0) V.onTile(own); }
-        else if (name === 'pick') { const b = G.map.path.find(t => t.kind === 'big'); S.lots[b.i] = { o: p.id, lv: 0, fac: null, boost: 0 }; p.pos = b.i; V.place(p.id, p.pos); G.landLot(p, b.i).catch(() => {}); }   // 大型用地的設施選單
+        else if (name === 'pick') { const b = G.map.path.find(t => t.kind === 'big'); S.lots[b.i] = { o: p.id, lv: 0, fac: null, boost: 0 }; p.pos = q.has('ext') ? b.ext : b.i; V.place(p.id, p.pos); G.land(p).catch(() => {}); }   // 大型用地的設施選單（&ext=1：站在第二格路上）
         else if (name === 'fx') { G.spd = 1; V.emote(0, 'happy'); V.emote(1, 'sad'); V.say(0, '收到過路費 $2,400', 'happy'); V.coins(1, 0); V.fireworks(true); }
         else if (UI[name]) { if (q.has('short')) { p.cash += 60000; G.shortStock(p, 1, 5); G.shortStock(p, 3, 2); UI.refresh(); } UI[name](p).catch(() => {}); }
       }, 400);

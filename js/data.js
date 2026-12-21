@@ -177,27 +177,28 @@ window.IT = window.IT || {};
 
   /* ---------- 地圖 ----------
      moves：從起點出發的路線（R 右、L 左、U 上、D 下 + 步數），必須繞回起點。
-     seq  ：每一格的種類。小寫字母 = 該街區的土地，X = 大型用地，其餘見 D.TILE。
+     seq  ：每一格的種類。小寫字母 = 該街區的土地，X = 大型用地，+ = 緊鄰那塊大型用地的第二格路
+            （大型用地占兩格路，停在哪一格都算），其餘見 D.TILE。
      inner：路線圍起來的內陸長什麼樣子，lake 是湖，peak 是山，both 是西邊山、東邊湖。 */
   D.MAPS = [
-    { id: 'crescent', name: '月牙灣', desc: '56 格・10 條街。路線單純、地價平均，適合第一次玩。',
-      moves: 'R8 D4 R4 D6 L5 D3 L7 U6 R3 U3 L3 U4',
-      seq: 'SaaaCbbbMXKNcccBdddLHXCeeeMPfffVGgggTJXChhhKBiiiLNjjjPCX',
+    { id: 'crescent', name: '月牙灣', desc: '60 格・10 條街。路線單純、地價平均，適合第一次玩。',
+      moves: 'R10 D4 R4 D6 L5 D3 L9 U6 R3 U3 L3 U4',
+      seq: 'SaaaCbbbMX+KNcccBdddLHX+CeeeMPfffVGgggTJX+ChhhKBiiiLNjjjPCX+',
       dist: [['漁港路', 600], ['茶園坡', 800], ['老街', 1000], ['湯屋街', 1200], ['書院路', 1500], ['工坊街', 1800], ['晶片大道', 2100], ['雲端路', 2400], ['金融街', 2800], ['天際線', 3200]],
       big: [['灣畔廣場', 3000], ['燈塔岬', 3600], ['中央市集', 4200], ['山頂平台', 5000]], seed: 7, inner: 'lake' },
-    { id: 'twinpeak', name: '雙峰島', desc: '64 格・12 條街。路線曲折，後段地價高，適合打長局。',
-      moves: 'R12 D5 L4 D4 R6 D5 L9 U4 L5 U10',
-      seq: 'SaaaCbbbKXNcccMBdddLCeeeHXPfffVGgggTMhhhCJXiiiKBjjjLNkkkPCXlllTG',
+    { id: 'twinpeak', name: '雙峰島', desc: '68 格・12 條街。路線曲折，後段地價高，適合打長局。',
+      moves: 'R14 D5 L4 D4 R6 D5 L11 U4 L5 U10',
+      seq: 'SaaaCbbbKX+NcccMBdddLCeeeHX+PfffVGgggTMhhhCJX+iiiKBjjjLNkkkPCX+lllTG',
       dist: [['碼頭街', 600], ['椰林道', 700], ['市集巷', 900], ['石階路', 1100], ['梯田坡', 1300], ['溫泉鄉', 1600], ['學府路', 1900], ['織坊街', 2200], ['星光大道', 2500], ['銀河路', 2900], ['雙峰道', 3300], ['雲頂街', 3800]],
       big: [['椰影廣場', 3000], ['南峰觀景台', 3800], ['谷地市集', 4600], ['北峰天文台', 5600]], seed: 23, inner: 'peak' },
-    { id: 'atoll', name: '珊瑚環礁', desc: '72 格・14 條街。環礁圍著大潟湖，東西各有一個海灣，五塊大型用地，路線最曲折。',
-      moves: 'R10 D3 R4 D5 L3 D4 R3 D4 L8 U3 L6 U5 R3 U4 L3 U4',
-      seq: 'SaaaCbbbKXNcccMBdddLVeeeHXPfffCGgggTMhhhJXKiiiBNjjjLCkkkPXVlllTGmmmCXnnn',
+    { id: 'atoll', name: '珊瑚環礁', desc: '78 格・14 條街。環礁圍著大潟湖，東西各有一個海灣，五塊大型用地，路線最曲折。',
+      moves: 'R12 D4 R4 D5 L3 D4 R3 D4 L8 U3 L8 U5 R3 U4 L3 U5',
+      seq: 'SaaaCbbbKX+NcccMBdddLVeeeHX+PfffCGgggTMhhhJX+KiiiBNjjjLCkkkPX+VlllTGmmmCX+nnnC',
       dist: [['貝殼灘', 600], ['棧橋路', 700], ['魚市街', 850], ['燈籠巷', 1000], ['海風道', 1200], ['珊瑚街', 1400], ['潮間路', 1600], ['帆船港', 1850], ['珍珠路', 2100], ['藍洞街', 2400], ['鯨歌大道', 2700], ['日出岬', 3000], ['皇冠灣', 3400], ['極光街', 3900]],
       big: [['浪花廣場', 3000], ['東灣碼頭', 3800], ['礁心市集', 4500], ['西灣樂園', 5200], ['觀星塔', 6000]], seed: 41, inner: 'lake' },
-    { id: 'whale', name: '長鯨島', desc: '112 格・22 條街。全島最大，繞一圈要很久，七塊大型用地，建議搭配機車或汽車。',
-      moves: 'R14 D4 R6 D6 L4 D4 R4 D6 L10 U4 L6 D4 L8 U6 R4 U4 L4 U6 R4 U4',
-      seq: 'SaaaCKbbbMXcccNBdddLeeeCVfffPXgggKNhhhHGiiiCNjjjTXkkkMlllBLmmmCJnnnKXoooPGpppNVqqqCHrrrMXsssBGtttLCuuuKXvvvPTCJX',
+    { id: 'whale', name: '長鯨島', desc: '120 格・22 條街。全島最大，繞一圈要很久，七塊大型用地，建議搭配機車或汽車。',
+      moves: 'R16 D6 R6 D6 L4 D4 R4 D6 L10 U4 L8 D4 L8 U6 R4 U4 L4 U6 R4 U6',
+      seq: 'SaaaCKbbbMX+cccNBdddLPeeeCVfffPX+gggKNhhhHGiiiCNjjjTX+kkkMlllBLmmmCJnnnKX+oooPGpppNVqqqCHrrrMX+sssBGtttLCuuuKX+vvvPTCJX+',
       dist: [['渡船口', 600], ['蚵棚路', 700], ['鹽田街', 800], ['竹籬巷', 900], ['稻香路', 1000], ['廟前路', 1150], ['磚窯巷', 1300], ['火車頭街', 1450], ['茶行街', 1600], ['戲院路', 1800], ['鐘樓街', 2000], ['花市道', 2200], ['玻璃坊', 2400], ['銀杏大道', 2600], ['博覽路', 2850], ['水岸一街', 3100], ['新創園道', 3350], ['塔城街', 3600], ['鯨背大道', 3900], ['觀海台', 4200], ['雲霄路', 4500], ['天頂街', 4900]],
       big: [['鯨尾廣場', 3000], ['北灣漁市', 3600], ['舊城車站', 4200], ['中央公園', 4800], ['南灣遊樂園', 5400], ['鯨眼天文館', 6000], ['噴泉大劇院', 6800]], seed: 67, inner: 'both' }
   ];
@@ -232,25 +233,42 @@ window.IT = window.IT || {};
       const ch = t.t;
       if (ch >= 'a' && ch <= 'z') { num = ch === prev ? num + 1 : 1; t.kind = 'lot'; t.d = ch.charCodeAt(0) - 97; t.name = def.dist[t.d][0] + ' ' + num + ' 號'; t.base = def.dist[t.d][1] + (num - 1) * 100; }
       else if (ch === 'X') { t.kind = 'big'; t.d = -1; t.name = def.big[bi][0]; t.base = def.big[bi][1]; bi++; }
+      else if (ch === '+') { t.kind = 'ext'; t.d = -1; }
       else { t.kind = 'sp'; t.d = -1; t.name = D.TILE[ch].name; }
       prev = ch;
     });
-    // 建地：優先放在路線外側
+    // 「+」是隔壁那塊大型用地的第二格路：名字、地價都跟著那塊地，t.of 指向它
     path.forEach(t => {
-      if (t.kind === 'sp') return;
-      const opts = N4.map(d => at(t.x + d[0], t.y + d[1])).filter(c => c && c.path < 0 && c.lot < 0).sort((a, b) => (b.ext ? 1 : 0) - (a.ext ? 1 : 0));
-      if (opts.length) { opts[0].lot = t.i; t.lot = { x: opts[0].x, y: opts[0].y }; } else { errs.push('第 ' + t.i + ' 格沒有建地'); t.lot = { x: t.x, y: t.y }; }
+      if (t.kind !== 'ext') return;
+      const n = path.length, a = path[(t.i + n - 1) % n], b = path[(t.i + 1) % n], m = a.kind === 'big' && a.ext == null ? a : b.kind === 'big' && b.ext == null ? b : null;
+      if (!m) { errs.push('第 ' + t.i + ' 格的「+」旁邊沒有大型用地'); t.kind = 'sp'; t.t = 'C'; t.name = D.TILE.C.name; return; }
+      t.of = m.i; m.ext = t.i; t.name = m.name; t.base = m.base;
     });
-    // 大型用地盡量占 2×2 格（往路的外側和旁邊擴），擠不下就占 1×2，再不行才維持一格。t.lot 改成整塊地的中心
+    // 建地：優先放在路線外側。大型用地一次占 2×2 格，貼著自己的兩格路；t.lot 是整塊地的中心
+    const free = c => !!c && c.path < 0 && c.lot < 0;
     path.forEach(t => {
-      if (t.kind !== 'big' || (t.lot.x === t.x && t.lot.y === t.y)) return;
-      const lx = t.lot.x, ly = t.lot.y, dx = lx - t.x, dy = ly - t.y;
-      const take = offs => { const cs = offs.map(o => at(lx + o[0], ly + o[1])); if (cs.some(c => !c || c.path >= 0 || c.lot >= 0 || c.site >= 0)) return false; cs.forEach(c => { c.lot = t.i; }); return true; };
-      for (let s = 1; s >= -1 && !t.area; s -= 2) { const sx = -dy * s, sy = dx * s; if (take([[dx, dy], [sx, sy], [dx + sx, dy + sy]])) t.area = { w: 2, h: 2, x: lx + (dx + sx) / 2, y: ly + (dy + sy) / 2 }; }
-      if (!t.area && take([[dx, dy]])) t.area = { w: dx ? 2 : 1, h: dy ? 2 : 1, x: lx + dx / 2, y: ly + dy / 2 };
-      if (!t.area) return;
-      t.area.dx = dx; t.area.dy = dy; t.lot = { x: t.area.x, y: t.area.y };
+      if (t.kind !== 'lot' && t.kind !== 'big') return;
+      const opts = N4.map(d => at(t.x + d[0], t.y + d[1])).filter(free).sort((a, b) => (b.ext ? 1 : 0) - (a.ext ? 1 : 0));
+      if (!opts.length) { errs.push('第 ' + t.i + ' 格沒有建地'); t.lot = { x: t.x, y: t.y }; return; }
+      if (t.kind === 'big') {
+        const e = t.ext != null ? path[t.ext] : null;
+        opts.forEach(c => {
+          if (t.area) return;
+          const dx = c.x - t.x, dy = c.y - t.y;
+          (e ? [[e.x - t.x, e.y - t.y]] : [[-dy, dx], [dy, -dx]]).forEach(s => {
+            if (t.area || s[0] * dx + s[1] * dy) return;   // 往旁邊擴的方向要順著路
+            const cs = [c, at(c.x + s[0], c.y + s[1]), at(c.x + dx, c.y + dy), at(c.x + dx + s[0], c.y + dy + s[1])];
+            if (!cs.every(free)) return;
+            cs.forEach(q => { q.lot = t.i; });
+            t.area = { w: 2, h: 2, x: c.x + (dx + s[0]) / 2, y: c.y + (dy + s[1]) / 2, dx, dy }; t.lot = { x: t.area.x, y: t.area.y };
+          });
+        });
+        if (t.area) return;
+        errs.push('大型用地「' + t.name + '」（第 ' + t.i + ' 格）放不下 2×2');
+      }
+      opts[0].lot = t.i; t.lot = { x: opts[0].x, y: opts[0].y };
     });
+    path.forEach(t => { if (t.kind === 'ext') t.lot = path[t.of].lot; });
     // 特殊格子旁邊留一格放地標建築
     path.forEach(t => {
       if (t.kind !== 'sp') return;

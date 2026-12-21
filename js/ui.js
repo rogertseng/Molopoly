@@ -332,7 +332,7 @@
     k.clearRect(0, 0, w, h);
     m.cells.forEach(q => { if (!q.land) return; k.fillStyle = q.deco === 'water' ? '#7fd0e6' : q.deco === 'hill' ? '#6fae5c' : q.sand && q.path < 0 ? '#f1e0b0' : '#9bd67c'; k.fillRect(g.ox + q.x * s, g.oy + q.y * s, s + 0.6, s + 0.6); });
     m.path.forEach(t => {
-      const l = S.lots[t.i], x = g.ox + t.x * s, y = g.oy + t.y * s;
+      const l = S.lots[t.kind === 'ext' ? t.of : t.i], x = g.ox + t.x * s, y = g.oy + t.y * s;
       k.fillStyle = '#3b2a20'; k.fillRect(x, y, s, s);
       k.fillStyle = t.kind === 'sp' ? D.TILE[t.t].c : l.o >= 0 ? D.CHARS[S.players[l.o].ci].color : '#fff7e6'; k.fillRect(x + 1, y + 1, s - 2, s - 2);
       if (t.kind !== 'sp' && l.o >= 0 && l.lv > 0) { k.fillStyle = 'rgba(255,255,255,.85)'; k.fillRect(x + 2, y + s - 2 - (s - 4) * l.lv / 5, 2.5, (s - 4) * l.lv / 5); }
@@ -345,7 +345,8 @@
 
   /* ---------- 格子說明 ---------- */
   function tileInfo(i) {
-    const G = IT.G, S = G.S, t = G.map.path[i];
+    const G = IT.G, S = G.S; if (G.map.path[i].kind === 'ext') i = G.map.path[i].of;   // 大型用地的第二格路
+    const t = G.map.path[i];
     if (!S || S.over || UI.modalOpen()) return;
     let text;
     if (t.kind !== 'sp') { UI.ask({ title: t.name, deed: i, text: S.lots[i].boost > 0 ? '掛著花燈，過路費加倍，還有 ' + S.lots[i].boost + ' 天。' : '', options: [{ label: '關閉', value: 0 }] }).catch(() => {}); return; }
@@ -389,7 +390,7 @@
     '角色：每個角色有一項專屬能力，開局選角色時可以看到。\n' +
     '交通工具：開局預設每人一台機車（開局設定可以改）。步行每回合擲 1 顆骰，機車最多 2 顆，汽車最多 3 顆，要擲幾顆每回合自己選；車行可以買車或升級。車子可能被圖釘或意外弄壞。\n' +
     '加蓋：買下土地後，要等之後再停到這塊地上才能加蓋，每次停留升一級。\n' +
-    '土地：停在無主的地可以買，停在自己的地可以加蓋，停在別人的地要付過路費。同一條街買越多塊，過路費越高；加蓋的費用一級比一級貴，過路費也漲得更快。空地第一次蓋的時候也可以改開連鎖店：過路費不看地價和街道，只看你全島開了幾家，但不能再加蓋。大型用地占四格，可以蓋旅館、商場、研究所、公園或加油站，各有不同的效果，蓋到 3 級還會解鎖新功能；研究所等級越高，每週做出來的道具越好。公園不收過路費，對手可以用綠化令把你的設施變成公園。\n' +
+    '土地：停在無主的地可以買，停在自己的地可以加蓋，停在別人的地要付過路費。同一條街買越多塊，過路費越高；加蓋的費用一級比一級貴，過路費也漲得更快。空地第一次蓋的時候也可以改開連鎖店：過路費不看地價和街道，只看你全島開了幾家，但不能再加蓋。大型用地占四格、面對兩格路，停在哪一格都算停在那塊地上，可以蓋旅館、商場、研究所、公園或加油站，各有不同的效果，蓋到 3 級還會解鎖新功能；研究所等級越高，每週做出來的道具越好。公園不收過路費，對手可以用綠化令把你的設施變成公園。\n' +
     '錢：現金放在身上會被抽稅、被偷；存進銀行有利息。付不出錢時依序動用存款、賣股票、賣地，都不夠就破產。\n' +
     '股市：八家公司每天漲跌，新聞和道具會影響走勢。看漲可以買進，看跌可以放空（先押保證金，跌了回補就賺價差；漲太多會被強制回補）。\n' +
     '道具：用點數在雜貨舖換。點數靠擲骰子、經過起點和集點站累積。\n' +
